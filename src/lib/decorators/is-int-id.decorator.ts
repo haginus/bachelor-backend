@@ -1,9 +1,9 @@
 
 import { Transform } from 'class-transformer';
 import { applyDecorators } from '@nestjs/common';
-import { IsInt, IsOptional, Min } from 'class-validator';
+import { IsInt, IsOptional, Min, ValidationOptions } from 'class-validator';
 
-export function IsIntId(options?: { message?: string; optional?: boolean; min?: number }) {
+export function IsIntId(options?: { message?: ValidationOptions['message']; optional?: boolean; min?: number }) {
   return applyDecorators(
     Transform(({ value }) => {
       if(value === undefined || value === null) return undefined;

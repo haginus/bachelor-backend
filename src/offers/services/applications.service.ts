@@ -15,6 +15,7 @@ import { RequiredDocumentsService } from "../../papers/services/required-documen
 import { LoggerService } from "../../common/services/logger.service";
 import { LogName } from "../../lib/enums/log-name.enum";
 import { Submission } from "../../grading/entities/submission.entity";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class ApplicationsService {
@@ -100,17 +101,17 @@ export class ApplicationsService {
 
   async create(dto: ApplicationDto, student: Student): Promise<Application> {
     if(!await this.sessionSettingsService.canApply()) {
-      throw new BadRequestException('Nu puteți trimite cereri în afara perioadei de aplicare.');
+      throw new BadRequestException(translate('errors.applications.outsideApplicationPeriod'));
     }
     if(student.paper) {
-      throw new BadRequestException('Nu puteți trimite cereri deoarece aveți deja o lucrare atribuită.');
+      throw new BadRequestException(translate('errors.applications.thesisAlreadyAssigned'));
     }
     const offer = await this.offersService.findOne(dto.offerId);
     if(offer.domain.id !== student.specialization.domain.id) {
-      throw new BadRequestException('Oferta nu vă este adresată.');
+      throw new BadRequestException(translate('errors.applications.offerNotEligible'));
     }
     if(offer.availableSeats <= 0) {
-      throw new BadRequestException('Limita de locuri ofertei a fost deja atinsă.');
+      throw new BadRequestException(translate('errors.applications.offerFull'));
     }
     const existingApplication = await this.applicationsRepository.findOne({
       where: {
@@ -119,7 +120,7 @@ export class ApplicationsService {
       },
     });
     if(existingApplication) {
-      throw new BadRequestException('Ați aplicat deja la această ofertă.');
+      throw new BadRequestException(translate('errors.applications.alreadyApplied'));
     }
     const application = this.applicationsRepository.create({
       ...dto,
@@ -134,7 +135,7 @@ export class ApplicationsService {
   private async findApplicationForTeacher(id: number, user: User): Promise<Application> {
     const application = await this.findOne(id);
     if(application.accepted !== null) {
-      throw new BadRequestException('Cererea a primit deja un răspuns.');
+      throw new BadRequestException(translate('errors.applications.alreadyAnswered'));
     }
     if(application.offer.teacher.id !== user.id) {
       throw new ForbiddenException();
@@ -145,7 +146,7 @@ export class ApplicationsService {
   async accept(id: number, user: User): Promise<Application> {
     const application = await this.findApplicationForTeacher(id, user);
     if(application.offer.availableSeats <= 0) {
-      throw new BadRequestException('Limita ofertei a fost deja atinsă. Creșteți limita și reîncercați.');
+      throw new BadRequestException(translate('errors.applications.increaseOfferLimit'));
     }
     application.accepted = true;
     const paperPayload = {
@@ -207,7 +208,7 @@ export class ApplicationsService {
   async withdraw(id: number, user: User): Promise<void> {
     const application = await this.findOne(id);
     if(application.accepted !== null) {
-      throw new BadRequestException('Cererea a primit deja un răspuns.');
+      throw new BadRequestException(translate('errors.applications.alreadyAnswered'));
     }
     if(application.student.id !== user.id) {
       throw new ForbiddenException();

@@ -7,6 +7,7 @@ import { UserType } from "../../lib/enums/user-type.enum";
 import { readFile, writeFile } from "fs/promises";
 import { safePath } from "../../lib/utils";
 import sharp from "sharp";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class SignaturesService {
@@ -38,13 +39,13 @@ export class SignaturesService {
   async getSignatureSample(id: number, user?: User): Promise<Buffer> {
     const signature = await this.findOne(id, user);
     if(!signature) {
-      throw new NotFoundException(`Semnătura nu a fost găsită.`);
+      throw new NotFoundException(translate('errors.signatures.notFound'));
     }
     try {
       const buffer = await readFile(this._getStoragePath(`${signature.id}.png`));
       return buffer;
     } catch (err) {
-      throw new NotFoundException(`Specimenul semnăturii nu a fost găsit.`);
+      throw new NotFoundException(translate('errors.signatures.sampleNotFound'));
     }
   }
 
@@ -69,7 +70,7 @@ export class SignaturesService {
         throw '';
       }
     } catch(err) {
-      throw new BadRequestException("Încărcați o imagine PNG 270x130 de maximum 100KB.");
+      throw new BadRequestException(translate('errors.signatures.invalidImage'));
     }
     let signature = await this.signaturesRepository.findOne({ where: { userId } });
     if(!signature) {

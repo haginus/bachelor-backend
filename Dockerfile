@@ -5,6 +5,7 @@ RUN apt-get update && apt-get install -y build-essential python3 netcat-traditio
 WORKDIR /usr/src/bachelor-backend
 
 COPY package*.json ./
+COPY patches ./patches
 
 RUN npm install 
 

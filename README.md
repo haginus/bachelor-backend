@@ -27,6 +27,50 @@ Run `npm run start:dev` to run the app in development mode.
 Run `npm run build` to build the app. Then, you can run it in production by exporting the `NODE_ENV=production`
 environment variable in your bash and running `npm run start`.
 
+## Internationalisation
+
+The API uses the same `nestjs-i18n` setup as FMI Identity. Romanian (`ro`) is the
+default; British English translations use `en`. The `Accept-Language` header selects
+the request language, including regional tags such as `en-GB` and `ro-RO` and weighted
+preferences. Missing or unsupported languages fall back to Romanian.
+
+Translation resources live in `src/i18n/resources` and are compiled with the app.
+Both catalogues must have matching keys and interpolation placeholders. Use the typed
+`translate` helper from `src/i18n/translate.ts` to resolve a message in the current
+request context. Calls outside a request use Romanian:
+
+```ts
+translate('common.validation.minLength', { property: 'Parolă', constraints: [8] });
+```
+
+`AppI18nModule` registers the global validation pipe and exception filter. Validation
+keeps transformation, whitelisting and the existing user-role groups. Default validator
+messages, nested field names, CSV row validation and standard HTTP/parse-pipe errors
+are translated. Error responses retain their status codes and payload shape, include
+`Content-Language`, and unexpected exceptions continue to be reported to Sentry.
+Service errors use the domain-specific keys under `errors` in both catalogues. Their
+HTTP status codes, authentication error codes and structured response details are
+preserved. Dynamic values (IDs, topic names, MIME types and CSV column names) are
+passed as interpolation arguments. Required document specifications, including their
+titles and instructions, are unchanged; missing-document errors include those existing
+titles in the translated message.
+
+For explicit validator messages, use a callback so the language is resolved when
+validation runs, rather than at application startup:
+
+```ts
+@Max(10, { message: () => translate('common.validation.initialGradeRange') })
+```
+
+`src/i18n/types.ts` defines `AppLocaleId`, language normalisation and the optional
+`TranslatableString` map (`{ ro?: string; en?: string }`) for future multilingual data.
+It does not change stored document specifications or automatically translate responses.
+
+`nestjs-i18n` is pinned to `10.6.0`. The patch in `patches/` adds resource typing through
+module augmentation, matching FMI Identity. `postinstall` applies it with
+`patch-package --error-on-fail`; installations that disable scripts must run
+`npm run postinstall` before building. Docker copies the patch before installing packages.
+
 ## Docker integration
 This app contains a docker-compose file that allows setting up a network that includes the backend app and a MySQL database server.
 

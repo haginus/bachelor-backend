@@ -16,6 +16,7 @@ import { UserExtraData } from "../../users/entities/user-extra-data.entity";
 import { Paper } from "../../papers/entities/paper.entity";
 import { Submission } from "../../grading/entities/submission.entity";
 import { rm } from "fs/promises";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class SessionSettingsService {
@@ -56,35 +57,35 @@ export class SessionSettingsService {
     const updatedSettings = this.sessionSettingsRepository.create(currentSettings);
     this.sessionSettingsRepository.merge(updatedSettings, partialDto);
     if(updatedSettings.applyEndDate < updatedSettings.applyStartDate) {
-      throw new BadRequestException('Data încheierii sesiunii de cereri nu poate fi mai devreme de cea a începerii!');
+      throw new BadRequestException(translate('errors.sessionSettings.applicationEndBeforeStart'));
     }
     if(updatedSettings.fileSubmissionStartDate < updatedSettings.applyStartDate) {
-      throw new BadRequestException('Data începerii depunerilor de documente nu poate fi mai devreme de cea a începerii asocierilor!');
+      throw new BadRequestException(translate('errors.sessionSettings.documentStartBeforeApplicationStart'));
     }
     if(updatedSettings.fileSubmissionEndDate < updatedSettings.fileSubmissionStartDate) {
-      throw new BadRequestException('Data încheierii depunerilor de documente nu poate fi mai devreme de cea a începerii depunerilor!');
+      throw new BadRequestException(translate('errors.sessionSettings.documentEndBeforeStart'));
     }
     if(updatedSettings.paperSubmissionEndDate < updatedSettings.fileSubmissionStartDate) {
-      throw new BadRequestException('Termenul limită pentru depunerea lucrărilor nu poate fi mai devreme de data începerii depunerilor de documente!');
+      throw new BadRequestException(translate('errors.sessionSettings.thesisDeadlineBeforeDocumentStart'));
     }
     if(updatedSettings.paperSubmissionEndDate > updatedSettings.fileSubmissionEndDate) {
-      throw new BadRequestException('Termenul limită pentru depunerea lucrărilor nu poate fi mai târziu de data încheierii depunerilor de documente!');
+      throw new BadRequestException(translate('errors.sessionSettings.thesisDeadlineAfterDocumentEnd'));
     }
     if(updatedSettings.writtenExamDate) {
       if(updatedSettings.writtenExamDate < updatedSettings.fileSubmissionStartDate) {
-        throw new BadRequestException('Data probei scrise nu poate fi mai devreme de cea a începerii depunerilor de documente!');
+        throw new BadRequestException(translate('errors.sessionSettings.writtenExamBeforeDocumentStart'));
       }
     } else {
       if(updatedSettings.writtenExamGradesPublic || updatedSettings.writtenExamDisputedGradesPublic) {
-        throw new BadRequestException('Nu puteți face notele probei scrise publice înainte de a seta data probei scrise!');
+        throw new BadRequestException(translate('errors.sessionSettings.examDateRequiredForPublishing'));
       }
       if(updatedSettings.writtenExamDisputeEndDate) {
-        throw new BadRequestException('Nu puteți seta data încheierii contestațiilor probei scrise înainte de a seta data probei scrise!');
+        throw new BadRequestException(translate('errors.sessionSettings.examDateRequiredForAppeals'));
       }
     }
     if(updatedSettings.writtenExamDisputeEndDate && updatedSettings.writtenExamDate) {
       if(updatedSettings.writtenExamDisputeEndDate < updatedSettings.writtenExamDate) {
-        throw new BadRequestException('Data încheierii contestațiilor probei scrise nu poate fi mai devreme de cea a probei scrise!');
+        throw new BadRequestException(translate('errors.sessionSettings.appealDeadlineBeforeExam'));
       }
     }
     const savedSettings = await this.sessionSettingsRepository.save(updatedSettings);

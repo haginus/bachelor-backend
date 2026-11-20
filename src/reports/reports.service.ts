@@ -4,6 +4,7 @@ import { BehaviorSubject } from 'rxjs';
 import { DocumentGenerationService } from '../document-generation/services/document-generation.service';
 import { FileGenerationStatus } from '../lib/interfaces/file-generation-status.interface';
 import { getContentDispositionHeader } from '../lib/utils';
+import { translate } from '../i18n/translate';
 
 @Injectable()
 export class ReportsService {
@@ -23,7 +24,7 @@ export class ReportsService {
 
   generateFinalReport() {
     if (this.finalReportGenerationStatus.value.status === 'in_progress') {
-      throw new BadRequestException('Raportul final este deja în curs de generare.');
+      throw new BadRequestException(translate('errors.reports.alreadyGenerating'));
     }
 
     this.documentGenerationService.generateFinalReportArchive().subscribe({
@@ -42,7 +43,7 @@ export class ReportsService {
   getFinalReport() {
     const status = this.finalReportGenerationStatus.value;
     if (status.status !== 'completed' || !status.filePath) {
-      throw new BadRequestException('Raportul final nu a fost încă generat.');
+      throw new BadRequestException(translate('errors.reports.notGenerated'));
     }
     const statResult = statSync(status.filePath);
     return new StreamableFile(createReadStream(status.filePath), { 
@@ -129,7 +130,7 @@ export class ReportsService {
           disposition: getContentDispositionHeader('Lista lucrărilor înscrise.xlsx'),
         });
       default:
-        throw new BadRequestException('Numele fișierului specificat nu este valid.');
+        throw new BadRequestException(translate('errors.files.invalidName'));
     }
   }
 

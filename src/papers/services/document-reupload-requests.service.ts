@@ -8,6 +8,7 @@ import { MailService } from "../../mail/mail.service";
 import { LoggerService } from "../../common/services/logger.service";
 import { LogName } from "../../lib/enums/log-name.enum";
 import { User } from "../../users/entities/user.entity";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class DocumentReuploadRequestsService {
@@ -23,7 +24,7 @@ export class DocumentReuploadRequestsService {
   async findOne(id: number): Promise<DocumentReuploadRequest> {
     const request = await this.documentReuploadRequestsRepository.findOneBy({ id });
     if(!request) {
-      throw new NotFoundException(`Cererea de reîncărcare cu id-ul ${id} nu a fost găsită.`);
+      throw new NotFoundException(translate('errors.documentReuploads.notFound', { id }));
     }
     return request;
   }
@@ -31,7 +32,7 @@ export class DocumentReuploadRequestsService {
   async bulkCreate(dto: DocumentReuploadRequestBulkCreateDto, user?: User): Promise<DocumentReuploadRequest[]> {
     const paper = await this.papersService.findOne(dto.paperId);
     if(paper.isValid !== null) {
-      throw new BadRequestException('Nu se pot crea cereri de reîncărcare pentru o lucrare deja validată.');
+      throw new BadRequestException(translate('errors.documentReuploads.paperAlreadyValidated'));
     }
     const requests = dto.requests.map(requestDto => this.documentReuploadRequestsRepository.create({
       ...requestDto,

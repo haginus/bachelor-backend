@@ -9,6 +9,7 @@ import { CurrentUser } from "../../auth/decorators/current-user.decorator";
 import { User } from "../entities/user.entity";
 import { SessionSettingsService } from "../../common/services/session-settings.service";
 import { instanceToPlain } from "class-transformer";
+import { translate } from '../../i18n/translate';
 
 @Controller('students')
 @SerializeOptions({ groups: ['full'] })
@@ -28,7 +29,7 @@ export class StudentsController {
   ) {
     if(user.type === UserType.Teacher) {
       if(!await this.sessionSettingsService.canApply()) {
-        throw new ForbiddenException('Nu puteți căuta studenți în afara perioadei de asociere.');
+        throw new ForbiddenException(translate('errors.students.searchOutsideAllocationPeriod'));
       }
       const students = await this.studentsService.findAll(dto);
       return instanceToPlain(students);  

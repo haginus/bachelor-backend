@@ -7,6 +7,7 @@ import { LoggerService } from "../../common/services/logger.service";
 import { LogName } from "../../lib/enums/log-name.enum";
 import { AdminDto } from "../dto/admin.dto";
 import { AdminQueryDto } from "../dto/admin-query.dto";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class AdminsService {
@@ -26,7 +27,7 @@ export class AdminsService {
   async findOne(id: number): Promise<User> {
     const user = await this.usersRepository.findOneBy({ id });
     if(!user || (user.type !== 'admin' && user.type !== 'secretary')) {
-      throw new NotFoundException('Utilizatorul nu a fost găsit.');
+      throw new NotFoundException(translate('errors.users.notFound'));
     }
     return user;
   }
@@ -34,7 +35,7 @@ export class AdminsService {
   async findOneAdmin(id: number): Promise<Admin> {
     const user = await this.usersRepository.findOneBy({ id });
     if(!user || user.type !== 'admin') {
-      throw new NotFoundException('Administratorul nu a fost găsit.');
+      throw new NotFoundException(translate('errors.users.adminNotFound'));
     }
     return user as Admin;
   }
@@ -42,7 +43,7 @@ export class AdminsService {
   async findOneSecretary(id: number): Promise<Secretary> {
     const user = await this.usersRepository.findOneBy({ id });
     if(!user || user.type !== 'secretary') {
-      throw new NotFoundException('Secretarul nu a fost găsit.');
+      throw new NotFoundException(translate('errors.users.secretaryNotFound'));
     }
     return user as Secretary;
   }

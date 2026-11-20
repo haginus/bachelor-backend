@@ -5,6 +5,7 @@ import { unaccent } from "../../lib/utils";
 import { TrimString } from "../../lib/transformers/trim-string.transformer";
 import { CsvColumn } from "../../lib/decorators/csv-column.decorator";
 import { IsCnp } from "../../lib/validators/is-cnp.validator";
+import { translate } from '../../i18n/translate';
 
 export class StudentImportDto {
 
@@ -131,7 +132,7 @@ export class StudentImportDto {
     type: 'string',
     example: 'buget'
   })
-  @IsEnum(FundingForm, { message: 'Forma de finanțare trebuie să fie buget/taxă.' })
+  @IsEnum(FundingForm, { message: () => translate('common.validation.fundingForm') })
   @IsNotEmpty()
   @Transform(({ value }) => {
     const formattedValue = unaccent(value.toString().toLowerCase().trim());

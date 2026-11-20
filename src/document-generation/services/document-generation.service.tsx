@@ -42,6 +42,7 @@ import { RequiredDocumentDto } from "../../lib/dto/required-document.dto";
 import { DomainType } from "../../lib/enums/domain-type.enum";
 import { StudyForm } from "../../lib/enums/study-form.enum";
 import { getSubmissionGrade, getWrittenExamGrade } from "../utils";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class DocumentGenerationService {
@@ -79,7 +80,7 @@ export class DocumentGenerationService {
     if(signatureUserId) {
       const signature = await this.signaturesService.findOneByUserId(signatureUserId);
       if(!signature) {
-        throw new BadRequestException('Înregistrați o semnătură înainte de a semna documente.');
+        throw new BadRequestException(translate('errors.signatures.required'));
       }
       signatureSample = await this.signaturesService.getSignatureSampleBase64URI(signature.id);
     }
@@ -97,7 +98,7 @@ export class DocumentGenerationService {
       }
     });
     if(!paper) {
-      throw new NotFoundException(`Paper with id ${paperId} not found`);
+      throw new NotFoundException(translate('errors.papers.idNotFound', { paperId }));
     }
     return {
       student: paper.student,
@@ -116,7 +117,7 @@ export class DocumentGenerationService {
       case 'statutory_declaration':
         return this.generateStatutoryDeclaration(props);
       default:
-        throw new InternalServerErrorException(`No document generation template found for document name: ${name}`);
+        throw new InternalServerErrorException(translate('errors.documents.generationTemplateNotFound', { name }));
     }
   }
 
@@ -719,7 +720,7 @@ export class DocumentGenerationService {
     }
     const papers = await qb.getMany();
     if(papers.flatMap(paper => paper.documents).length == 0) {
-      throw new BadRequestException('Nu există documente pentru lucrările selectate.');
+      throw new BadRequestException(translate('errors.documents.noneForSelectedPapers'));
     }
     const archive = archiver('zip', this.archiverOptions);
     const getDirectoryName = (paper: Paper, document: Document, requiredDocumentsIndex: Record<string, RequiredDocumentDto>) => {
@@ -730,7 +731,7 @@ export class DocumentGenerationService {
       } else if(groupStrategy === 'document_name') {
         return requiredDoc.title;
       } else {
-        throw new InternalServerErrorException(`Invalid group strategy: ${groupStrategy}`);
+        throw new InternalServerErrorException(translate('errors.documents.invalidGroupStrategy', { groupStrategy }));
       }
     }
     const getFileName = (paper: Paper, document: Document, requiredDocumentsIndex: Record<string, RequiredDocumentDto>) => {
@@ -742,7 +743,7 @@ export class DocumentGenerationService {
       } else if(groupStrategy === 'document_name') {
         return `${studentName}, ${paper.title}.${extension}`;
       } else {
-        throw new InternalServerErrorException(`Invalid group strategy: ${groupStrategy}`);
+        throw new InternalServerErrorException(translate('errors.documents.invalidGroupStrategy', { groupStrategy }));
       }
     }
     papers.forEach(paper => {

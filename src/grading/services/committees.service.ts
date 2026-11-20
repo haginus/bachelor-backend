@@ -17,6 +17,7 @@ import { DocumentGenerationService } from "../../document-generation/services/do
 import { SchedulePapersDto } from "../dto/schedule-papers.dto";
 import { LoggerService } from "../../common/services/logger.service";
 import { LogName } from "../../lib/enums/log-name.enum";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class CommitteesService {
@@ -146,11 +147,11 @@ export class CommitteesService {
       }
     });
     if(presidentCount !== 1 || secretaryCount !== 1 || memberCount < 2) {
-      throw new BadRequestException('O comisie trebuie să aibă exact un președinte și un secretar și cel puțin doi membri.');
+      throw new BadRequestException(translate('errors.committees.invalidComposition'));
     }
     const domains = await this.domainsService.findAllByIds(dto.domainIds);
     if(!domains.every(domain => domain.type === domains[0].type)) {
-      throw new BadRequestException('Domeniile unei comisii trebuie să fie de același tip.');
+      throw new BadRequestException(translate('errors.committees.mixedDomainTypes'));
     }
     const teachers = await this.teachersService.findAllByIds(dto.members.map(m => m.teacherId));
     const teacherIndex = indexArray(teachers, t => t.id);
@@ -189,11 +190,11 @@ export class CommitteesService {
     if(user && user.type !== UserType.Admin && user.type !== UserType.Secretary) {
       this.checkCommitteeMembership(committee, user, ['canMarkGradesFinal']);
       if(user.type === UserType.Teacher && finalGrades === false) {
-        throw new ForbiddenException('Profesorii nu pot demarca finalizarea notelor. Contactați administratorul sau secretariatul.');
+        throw new ForbiddenException(translate('errors.committees.teacherCannotReopenGrading'));
       }
     }
     if(committee.finalGrades === finalGrades) {
-      throw new BadRequestException('Starea notelor finale este deja setată la valoarea specificată.');
+      throw new BadRequestException(translate('errors.committees.gradingStateUnchanged'));
     }
     committee.finalGrades = finalGrades;
     return this.committeesRepository.save(committee);
@@ -211,16 +212,16 @@ export class CommitteesService {
       }
     });
     if(papers.length !== paperIds.length) {
-      throw new NotFoundException('Unele lucrări specificate nu există.');
+      throw new NotFoundException(translate('errors.committees.papersNotFound'));
     }
     if(papers.some(paper => !paper.student.submission?.isSubmitted)) {
-      throw new BadRequestException('Una sau mai multe lucrări nu sunt înscrise.');
+      throw new BadRequestException(translate('errors.committees.papersNotRegistered'));
     }
     if(papers.some(paper => !domainSet.has(paper.student.specialization.domain.id))) {
-      throw new BadRequestException('Toate lucrările trebuie să aparțină domeniilor comisiei.');
+      throw new BadRequestException(translate('errors.committees.paperDomainMismatch'));
     }
     if(papers.some(paper => paper.isValid === false)) {
-      throw new BadRequestException('Nu se pot adăuga lucrări invalide în comisie.');
+      throw new BadRequestException(translate('errors.committees.invalidPapers'));
     }
     const newPapers = papers.filter(paper => !paper.committee);
     const movedPapers = papers.filter(paper => paper.committee && paper.committee.id !== committee.id);
@@ -252,7 +253,7 @@ export class CommitteesService {
     dto.papers?.forEach(paperDto => {
       const paper = paperIndex[paperDto.paperId];
       if(!paper) {
-        throw new BadRequestException(`Lucrarea cu ID-ul ${paperDto.paperId} nu aparține comisiei.`);
+        throw new BadRequestException(translate('errors.committees.paperIdNotAssigned', { paperId: paperDto.paperId }));
       }
       if(
         paperDto.scheduledGrading && 
@@ -261,7 +262,7 @@ export class CommitteesService {
           paperDto.scheduledGrading!.getTime() < inclusiveDate(day.startTime).getTime()
         ))
       ) {
-        throw new BadRequestException(`Data și ora programate pentru lucrarea cu ID-ul ${paperDto.paperId} nu se încadrează în zilele de activitate ale comisiei.`);
+        throw new BadRequestException(translate('errors.committees.scheduleOutsideActivityDays', { paperId: paperDto.paperId }));
       }
       updates.push({
         id: paper.id,
@@ -284,10 +285,10 @@ export class CommitteesService {
     const committeeMember = this.checkCommitteeMembership(committee, user, ['canGrade']);
     const paper = committee.papers.find(p => p.id === dto.paperId);
     if(!paper) {
-      throw new BadRequestException('Lucrarea specificată nu aparține comisiei.');
+      throw new BadRequestException(translate('errors.committees.paperNotAssigned'));
     }
     if(committee.finalGrades) {
-      throw new BadRequestException('Notarea lucrărilor este finalizată pentru această comisie.');
+      throw new BadRequestException(translate('errors.committees.gradingFinalised'));
     }
     const grade = this.dataSource.manager.getRepository(PaperGrade).create({
       forPaper: dto.forPaper,
@@ -355,7 +356,7 @@ export class CommitteesService {
           }
         );
       default:
-        throw new BadRequestException('Numele fișierului specificat nu este valid.');
+        throw new BadRequestException(translate('errors.files.invalidName'));
     }
   }
 

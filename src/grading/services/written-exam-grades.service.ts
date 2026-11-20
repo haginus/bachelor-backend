@@ -13,6 +13,7 @@ import { LogName } from "../../lib/enums/log-name.enum";
 import { SessionSettingsService } from "../../common/services/session-settings.service";
 import { UserType } from "../../lib/enums/user-type.enum";
 import { ImportJobsService } from "../../common/services/import-jobs.service";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class WrittenExamGradesService {
@@ -58,7 +59,7 @@ export class WrittenExamGradesService {
   private async checkGradingAllowed() {
     const settings = await this.sessionSettingsService.getSettings();
     if(!settings.writtenExamDate || settings.writtenExamDate.getTime() > Date.now()) {
-      throw new BadRequestException('Nu puteți nota proba scrisă momentan.');
+      throw new BadRequestException(translate('errors.writtenExam.gradingUnavailable'));
     }
   }
 
@@ -66,23 +67,23 @@ export class WrittenExamGradesService {
     const submission = await this.submissionsService.findOne(submissionId);
     await this.checkGradingAllowed();
     if(!submission.isSubmitted) {
-      throw new BadRequestException('Acest student nu este înscris.');
+      throw new BadRequestException(translate('errors.writtenExam.studentNotRegistered'));
     }
     if(!submission.student.specialization.domain.hasWrittenExam) {
-      throw new BadRequestException('Această înscriere nu suportă proba scrisă.');
+      throw new BadRequestException(translate('errors.writtenExam.notApplicable'));
     }
     const grade = await this.writtenExamGradesRepository.findOneOrFail({ where: { submissionId } }).catch(() => {
       return this.writtenExamGradesRepository.create({ submission, submissionId });
     });
     this.writtenExamGradesRepository.merge(grade, dto, { submission });
     if(grade.initialGrade == undefined) {
-      throw new BadRequestException('Specificați o notă inițială.');
+      throw new BadRequestException(translate('errors.writtenExam.initialGradeRequired'));
     }
     if(!grade.isDisputed && grade.disputeGrade) {
-      throw new BadRequestException('Nu puteți specifica nota după contestație fără o contestație depusă.');
+      throw new BadRequestException(translate('errors.writtenExam.appealRequiredForGrade'));
     }
     if(grade.initialGrade === 0 && grade.disputeGrade) {
-      throw new BadRequestException('Nu puteți specifica nota după contestație pentru un student absent.');
+      throw new BadRequestException(translate('errors.writtenExam.absentStudentAppealGrade'));
     }
     return this.dataSource.transaction(async manager => {
       const savedGrade = await manager.save(grade);
@@ -118,7 +119,7 @@ export class WrittenExamGradesService {
   async disputeGrade(submissionId: number, user: User): Promise<WrittenExamGrade> {
     const sessionSettings = await this.sessionSettingsService.getSettings();
     if(!sessionSettings.writtenExamDate || (!sessionSettings.writtenExamDisputeEndDate && user.type === UserType.Student)) {
-      throw new BadRequestException('Nu se acceptă contestații.');
+      throw new BadRequestException(translate('errors.writtenExam.appealsNotAccepted'));
     }
     const now = Date.now();
     if(
@@ -126,20 +127,20 @@ export class WrittenExamGradesService {
       now < sessionSettings.writtenExamDate.getTime() || 
       (sessionSettings.writtenExamDisputeEndDate && now > sessionSettings.writtenExamDisputeEndDate.getTime())
     ) {
-      throw new BadRequestException('Nu se acceptă contestații momentan.');
+      throw new BadRequestException(translate('errors.writtenExam.appealsUnavailable'));
     }
     const grade = await this.findOneBySubmissionId(submissionId);
     if(user.type == UserType.Student && grade.submission.student.id !== user.id) {
       throw new ForbiddenException();
     }
     if(grade.initialGrade === 10) {
-      throw new BadRequestException('Nu se poate depune contestație dacă nota inițială este maximă.');
+      throw new BadRequestException(translate('errors.writtenExam.maximumGradeAppeal'));
     }
     if(grade.isDisputed) {
-      throw new BadRequestException('Ați depus deja o contestație pentru această înscriere.');
+      throw new BadRequestException(translate('errors.writtenExam.alreadyAppealed'));
     }
     if(grade.initialGrade === 0) {
-      throw new BadRequestException('Nu puteți depune o contestație pentru un student absent.');
+      throw new BadRequestException(translate('errors.writtenExam.absentStudentAppeal'));
     }
     grade.isDisputed = true;
     return this.dataSource.transaction(async manager => {

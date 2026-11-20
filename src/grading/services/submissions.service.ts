@@ -9,6 +9,7 @@ import { UserType } from "../../lib/enums/user-type.enum";
 import { LoggerService } from "../../common/services/logger.service";
 import { LogName } from "../../lib/enums/log-name.enum";
 import { DocumentsService } from "../../papers/services/documents.service";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class SubmissionsService {
@@ -151,14 +152,14 @@ export class SubmissionsService {
     }
     const submission = await this.findOne(id, user);
     if(submission.isSubmitted) {
-      throw new BadRequestException('Înscrierea s-a făcut deja.');
+      throw new BadRequestException(translate('errors.submissions.alreadyRegistered'));
     }
     if(user?.type === UserType.Student) {
       if(!await this.documentsService.exists(submission.student.paper.id, 'sign_up_form', 'signed')) {
-        throw new BadRequestException('Semnarea cererii de înscriere este obligatorie în vederea înscrierii.');
+        throw new BadRequestException(translate('errors.submissions.signedFormRequired'));
       }
       if(!await this.documentsService.exists(submission.student.paper.id, 'paper')) {
-        throw new BadRequestException('Încărcarea lucrării este obligatorie în vederea înscrierii.');
+        throw new BadRequestException(translate('errors.submissions.thesisUploadRequired'));
       }
     }
     submission.isSubmitted = true;
@@ -176,7 +177,7 @@ export class SubmissionsService {
   async unsubmit(id: number, user?: User): Promise<Submission> {
     const submission = await this.findOne(id, user);
     if(!submission.isSubmitted) {
-      throw new BadRequestException('Înscrierea nu s-a făcut.');
+      throw new BadRequestException(translate('errors.submissions.notRegistered'));
     }
     submission.isSubmitted = false;
     return this.dataSource.transaction(async manager => {

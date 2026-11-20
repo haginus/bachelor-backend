@@ -6,6 +6,7 @@ import { SessionSettingsService } from "../../common/services/session-settings.s
 import { requiredDocumentSpecs } from "../../lib/required-document-specs";
 import { plainToInstance } from "class-transformer";
 import { RequiredDocumentDto } from "../../lib/dto/required-document.dto";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class RequiredDocumentsService {
@@ -25,7 +26,7 @@ export class RequiredDocumentsService {
       }
     });
     if(!paper) {
-      throw new NotFoundException('Lucrearea nu există.');
+      throw new NotFoundException(translate('errors.papers.doesNotExist'));
     }
     return this.getRequiredDocumentsForPaper(paper);
   }

@@ -6,6 +6,7 @@ import { TeachersService } from "../../users/services/teachers.service";
 import { OfferDto } from "../dto/offer.dto";
 import { DomainsService } from "../../users/services/domains.service";
 import { TopicsService } from "../../common/services/topics.service";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class OffersService {
@@ -84,7 +85,7 @@ export class OffersService {
       throw new ForbiddenException();
     }
     if(offer.takenSeats > 0) {
-      throw new BadRequestException('Ofertele cu studenți acceptați nu pot fi șterse.');
+      throw new BadRequestException(translate('errors.offers.acceptedStudentsPreventDeletion'));
     }
     await this.offersRepository.remove(offer);
   }

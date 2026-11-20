@@ -11,6 +11,7 @@ import { Paper } from '../papers/entities/paper.entity';
 import { DocumentReuploadRequest } from '../papers/entities/document-reupload-request.entity';
 import { FeedbackDto } from '../feedback/feedback.dto';
 import { filterFalsy } from '../lib/utils';
+import { translate } from '../i18n/translate';
 
 @Injectable()
 export class MailService {
@@ -129,7 +130,7 @@ export class MailService {
   async getMockMail(templateName: string) {
     const mailContext = mailContexts[templateName];
     if(!mailContext) {
-      throw new BadRequestException(`No mock mail context for template ${templateName}`);
+      throw new BadRequestException(translate('errors.mail.previewContextNotFound', { templateName }));
     }
     const adapter = new ReactEmailAdapter();
     const templatePath = join(__dirname, 'templates', templateName + '.js');

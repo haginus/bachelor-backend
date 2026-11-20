@@ -2,6 +2,7 @@ import { IsOptional, IsString, Max, Min } from "class-validator";
 import { IsIntId } from "../../lib/decorators/is-int-id.decorator";
 import { Transform } from "class-transformer";
 import { CsvColumn } from "../../lib/decorators/csv-column.decorator";
+import { translate } from '../../i18n/translate';
 
 export class WrittenExamGradeImportDto {
 
@@ -14,7 +15,7 @@ export class WrittenExamGradeImportDto {
     type: 'number',
     example: 123
   })
-  @IsIntId({ message: 'ID-ul înscrierii este obligatoriu.' })
+  @IsIntId({ message: () => translate('common.validation.submissionIdRequired') })
   submissionId!: number;
 
   @CsvColumn({
@@ -62,8 +63,8 @@ export class WrittenExamGradeImportDto {
     type: 'number(int)',
     example: [0, 10]
   })
-  @IsIntId({ min: 0, message: 'Nota inițială trebuie să fie un număr întreg între 0 și 10.' })
-  @Max(10, { message: 'Nota inițială trebuie să fie un număr întreg între 0 și 10.' })
+  @IsIntId({ min: 0, message: () => translate('common.validation.initialGradeRange') })
+  @Max(10, { message: () => translate('common.validation.initialGradeRange') })
   initialGrade!: number;
 
   @CsvColumn({
@@ -77,8 +78,8 @@ export class WrittenExamGradeImportDto {
   })
   @IsOptional()
   @Transform(({ value }) => value ? parseInt(value) : undefined)
-  @Min(1, { message: 'Nota după contestație trebuie să fie un număr întreg între 1 și 10.' })
-  @Max(10, { message: 'Nota după contestație trebuie să fie un număr întreg între 1 și 10.' })
+  @Min(1, { message: () => translate('common.validation.disputeGradeRange') })
+  @Max(10, { message: () => translate('common.validation.disputeGradeRange') })
   disputeGrade?: number;
   
 }

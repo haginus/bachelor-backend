@@ -1,0 +1,437 @@
+export default {
+  errors: {
+    auth: {
+      emailNotFound: 'Email address not found.',
+      notActivated: 'Check your email to activate this account.',
+      invalidPassword: 'The password is incorrect.',
+      refreshTokenRequired: 'Provide a refresh token.',
+      switchForbidden: 'You do not have permission to switch to this account.',
+      invalidActivationCode: 'The activation code is invalid or has expired.',
+      accountNotFound: 'The account does not exist.',
+      tooManyPasswordResets:
+        'You have made too many password reset requests. Please try again later.',
+      passwordResetEmailFailed: 'The password reset email could not be sent.',
+    },
+    imports: {
+      jobNotFound: 'Import job with ID {jobId} not found.',
+    },
+    sessionSettings: {
+      applicationEndBeforeStart:
+        'The application end date cannot be earlier than the start date.',
+      documentStartBeforeApplicationStart:
+        'Document submissions cannot open before the thesis allocation period starts.',
+      documentEndBeforeStart:
+        'The document submission end date cannot be earlier than the start date.',
+      thesisDeadlineBeforeDocumentStart:
+        'The thesis submission deadline cannot be earlier than the document submission start date.',
+      thesisDeadlineAfterDocumentEnd:
+        'The thesis submission deadline cannot be later than the document submission end date.',
+      writtenExamBeforeDocumentStart:
+        'The written examination date cannot be earlier than the document submission start date.',
+      examDateRequiredForPublishing:
+        'Set the written examination date before publishing its grades.',
+      examDateRequiredForAppeals:
+        'Set the written examination date before setting the appeal deadline.',
+      appealDeadlineBeforeExam:
+        'The written examination appeal deadline cannot be earlier than the examination date.',
+    },
+    topics: {
+      sortRequiresDetails:
+        "Sorting by '{sortBy}' requires a detailed response.",
+      someNotFound: 'One or more topics were not found.',
+      nameExists: "A topic named '{name}' already exists.",
+      namesExist: 'The following topics already exist: {names}.',
+      moveTargetRequired:
+        "The topic '{name}' has associated students, offers or theses. Specify a topic to move them to.",
+      sameMoveTarget:
+        'The destination topic cannot be the topic being deleted.',
+      moveTargetNotFound: "The destination topic with ID '{id}' was not found.",
+      bulkMoveTargetRequired:
+        'One or more topics have associated students, offers or theses. Specify a topic to move them to.',
+      moveTargetBeingDeleted:
+        'The destination topic cannot be one of the topics being deleted.',
+    },
+    csv: {
+      fileRequired: 'Provide a CSV file.',
+      headerLengthMismatch:
+        'The number of header columns does not match the expected number.',
+      headerMismatch:
+        'Error in column {column}: expected "{expected}", but found "{actual}".',
+      processingFailed: 'An error occurred while processing the CSV file.',
+    },
+    signatures: {
+      required: 'Register a signature before signing documents.',
+      notFound: 'The signature was not found.',
+      sampleNotFound: 'The signature sample was not found.',
+      invalidImage: 'Upload a 270×130 PNG image no larger than 100 KB.',
+    },
+    papers: {
+      idNotFound: 'The thesis with ID {paperId} was not found.',
+      notFound: 'The thesis was not found.',
+      outsideAllocationPeriod:
+        'Theses cannot be created outside the allocation period.',
+      studentNotFound: 'The specified student does not exist.',
+      studentAlreadyAssigned:
+        'The specified student already has an assigned thesis.',
+      teacherNotFound: 'The specified teacher does not exist.',
+      validatedPaperReadOnly:
+        'A thesis that has already been validated cannot be modified.',
+      submissionDeadlinePassed:
+        'The thesis cannot be modified after the submission deadline.',
+      initialModificationRestriction:
+        'The thesis cannot be modified during the first 7 days after its creation.',
+      notRegistered: 'The thesis has not been registered.',
+      alreadyValidated: 'The thesis has already been validated.',
+      insufficientAverage:
+        'The overall average must be at least 5 for the thesis to be validated.',
+      missingRequiredDocuments:
+        'The thesis does not include all required documents. Validation can proceed if this requirement is explicitly overridden. Missing: {documents}.',
+      notValidated: 'The thesis has not been validated.',
+      doesNotExist: 'The thesis does not exist.',
+    },
+    documents: {
+      generationTemplateNotFound:
+        'No generation template was found for document: {name}.',
+      noneForSelectedPapers: 'There are no documents for the selected theses.',
+      invalidGroupStrategy: 'Invalid grouping strategy: {groupStrategy}.',
+      onlyCopiesAllowed: 'Only documents of type copy can be uploaded.',
+      fileRequired: 'A file is required for this document type.',
+      invalidMimeType:
+        'The file’s MIME type is invalid. Accepted types: {mimeTypes}',
+      generatedDocumentReadOnly: 'A generated document cannot be modified.',
+      invalidPaper: 'Documents cannot be uploaded for an invalid thesis.',
+      invalidDocument: 'Invalid document.',
+      invalidDocumentType: 'Invalid document type.',
+      outsideModificationPeriod:
+        'This document cannot be modified outside the permitted period.',
+      generatedDocumentNotFound: 'The generated document does not exist.',
+      alreadySigned: 'The document has already been signed.',
+      alreadyUploaded: 'The document has already been uploaded.',
+      uploadPeriodExpired: 'The document upload period has ended.',
+    },
+    feedback: {
+      nameRequired:
+        'Provide your first and last name if you are not signed in.',
+    },
+    committees: {
+      invalidComposition:
+        'A committee must have exactly one chair, one secretary and at least two members.',
+      mixedDomainTypes:
+        'All fields of study assigned to a committee must be of the same type.',
+      teacherCannotReopenGrading:
+        'Teachers cannot reopen finalised grading. Contact the administrator or the secretary’s office.',
+      gradingStateUnchanged:
+        'The final grading status is already set to the specified value.',
+      papersNotFound: 'Some of the specified theses do not exist.',
+      papersNotRegistered: 'One or more theses have not been registered.',
+      paperDomainMismatch:
+        'All theses must belong to the committee’s fields of study.',
+      invalidPapers: 'Invalid theses cannot be added to the committee.',
+      paperIdNotAssigned:
+        'The thesis with ID {paperId} does not belong to the committee.',
+      scheduleOutsideActivityDays:
+        'The scheduled date and time for the thesis with ID {paperId} fall outside the committee’s activity days.',
+      paperNotAssigned:
+        'The specified thesis does not belong to the committee.',
+      gradingFinalised: 'Thesis grading has been finalised for this committee.',
+      noCompatibleCommittee:
+        'No compatible committee was found for this thesis.',
+    },
+    files: {
+      invalidName: 'The specified file name is invalid.',
+    },
+    submissions: {
+      alreadyRegistered: 'Registration has already been completed.',
+      signedFormRequired: 'You must sign the registration form to register.',
+      thesisUploadRequired: 'You must upload the thesis to register.',
+      notRegistered: 'Registration has not been completed.',
+    },
+    writtenExam: {
+      gradingUnavailable:
+        'Written examination grades cannot be entered at this time.',
+      studentNotRegistered: 'This student is not registered.',
+      notApplicable:
+        'This registration does not include a written examination.',
+      initialGradeRequired: 'Specify an initial grade.',
+      appealRequiredForGrade:
+        'A grade after appeal cannot be entered unless an appeal has been submitted.',
+      absentStudentAppealGrade:
+        'A grade after appeal cannot be entered for an absent student.',
+      appealsNotAccepted: 'Appeals are not accepted.',
+      appealsUnavailable: 'Appeals are not being accepted at this time.',
+      maximumGradeAppeal:
+        'An appeal cannot be submitted if the initial grade is the maximum grade.',
+      alreadyAppealed:
+        'You have already submitted an appeal for this registration.',
+      absentStudentAppeal:
+        'An appeal cannot be submitted for an absent student.',
+    },
+    mail: {
+      previewContextNotFound:
+        'No preview data was found for email template {templateName}.',
+    },
+    applications: {
+      outsideApplicationPeriod:
+        'Applications cannot be submitted outside the application period.',
+      thesisAlreadyAssigned:
+        'You cannot apply because you have already been assigned a thesis.',
+      offerNotEligible: 'This offer is not available to you.',
+      offerFull: 'All places for this offer have already been taken.',
+      alreadyApplied: 'You have already applied for this offer.',
+      alreadyAnswered: 'This application has already received a response.',
+      increaseOfferLimit:
+        'The offer limit has already been reached. Increase the limit and try again.',
+    },
+    offers: {
+      acceptedStudentsPreventDeletion:
+        'Offers with accepted students cannot be deleted.',
+    },
+    documentReuploads: {
+      notFound: 'The re-upload request with ID {id} was not found.',
+      paperAlreadyValidated:
+        'Re-upload requests cannot be created for a thesis that has already been validated.',
+    },
+    reports: {
+      alreadyGenerating: 'The final report is already being generated.',
+      notGenerated: 'The final report has not been generated yet.',
+    },
+    students: {
+      searchOutsideAllocationPeriod:
+        'Students cannot be searched for outside the allocation period.',
+      emailAlreadyUsed: 'This email address is already in use.',
+      validatedPaperReadOnly:
+        'The student cannot be modified after their thesis has been validated.',
+      emailUsedByNonStudent:
+        'This email address is already in use by a user who is not a student.',
+    },
+    users: {
+      notFound: 'The user was not found.',
+      adminNotFound: 'The administrator was not found.',
+      secretaryNotFound: 'The secretary was not found.',
+      emailExists: 'This email address already exists.',
+      activationEmailFailed: 'The activation email could not be sent.',
+      topicRequired: 'Specify at least one topic.',
+      notStudent: 'The user is not a student.',
+      extraDataReadOnly:
+        'Additional details cannot be modified after the thesis has been validated.',
+      extraDataOutsideModificationPeriod:
+        'Additional details cannot be modified during this period.',
+    },
+    domains: {
+      someNotFound: 'One or more fields of study were not found.',
+      hasStudents:
+        'This field of study cannot be deleted because it has students.',
+    },
+    signUpRequests: {
+      emailAlreadyRegistered:
+        'This email address is already registered or its request is being processed.',
+      specializationRequired: 'A study programme is required.',
+    },
+    teachers: {
+      someNotFound: 'One or more teachers were not found.',
+    },
+  },
+  common: {
+    validation: {
+      _default: '{property} is invalid.',
+      arrayUnique: '{property} must contain unique values.',
+      isArray: '{property} must be an array.',
+      isBoolean: '{property} must be a boolean.',
+      isDateString: '{property} must be a valid date.',
+      isEmail: '{property} must be a valid email address.',
+      isEnum: '{property} must contain a supported value.',
+      isIn: '{property} must contain a supported value.',
+      isInt: '{property} must be an integer.',
+      isNotEmpty: '{property} must not be empty.',
+      isNumber: '{property} must be a number.',
+      isObject: '{property} must be an object.',
+      isString: '{property} must be text.',
+      isUuid: '{property} must be a valid UUID.',
+      isUrl: '{property} must be a valid URL.',
+      matches: '{property} must match the required format.',
+      max: '{property} must not exceed {constraints.0}.',
+      min: '{property} must be at least {constraints.0}.',
+      maxLength: '{property} must contain at most {constraints.0} characters.',
+      minLength: '{property} must contain at least {constraints.0} characters.',
+      nestedValidation: '{property} must contain valid nested data.',
+      whitelistValidation: '{property} is not allowed.',
+      unknownValue: 'The submitted data is invalid.',
+      arrayMinSize: '{property} must contain at least {constraints.0} items.',
+      isDate: '{property} must be a valid date.',
+      isNumberString: '{property} must contain only numbers.',
+      isCnp: '{property} must be a valid CNP.',
+      isClauseValidator: '{property} contains one or more invalid values.',
+      fundingForm: 'Funding type must be state-funded or fee-paying.',
+      submissionIdRequired: 'The submission ID is required.',
+      initialGradeRange:
+        'The initial grade must be an integer between 0 and 10.',
+      disputeGradeRange:
+        'The grade after appeal must be an integer between 1 and 10.',
+      csvInvalid: 'The CSV file contains validation errors.',
+    },
+    property: {
+      CNP: 'CNP',
+      acceptedMimeTypes: 'Accepted file types',
+      activityDays: 'Committee activity days',
+      address: 'Address',
+      allowPaperGrading: 'Thesis grading permission',
+      apartment: 'Apartment',
+      applyEndDate: 'Application end date',
+      applyStartDate: 'Application start date',
+      assigned: 'Assignment status',
+      assignedTo: 'Assigned to',
+      bio: 'Biography',
+      birthLastName: 'Surname at birth',
+      building: 'Building',
+      byUserId: 'Acting user',
+      catalogName: 'Name in the grade register',
+      category: 'Category',
+      citizenship: 'Citizenship',
+      civilState: 'Marital status',
+      comment: 'Comment',
+      country: 'Country',
+      county: 'County / sector',
+      currentPromotion: 'Current graduating cohort',
+      dateOfBirth: 'Date of birth',
+      deadline: 'Deadline',
+      description: 'Description',
+      detailed: 'Detailed results',
+      disputeGrade: 'Grade after appeal',
+      documentId: 'Document',
+      documentName: 'Document identifier',
+      documentNames: 'Document identifiers',
+      documentReuploadRequestId: 'Document re-upload request',
+      domain: 'Field of study',
+      domainId: 'Field of study',
+      domainIds: 'Fields of study',
+      email: 'Email',
+      ethnicity: 'Ethnicity',
+      fatherName: "Father's name",
+      fileSubmissionEndDate: 'Document submission end date',
+      fileSubmissionStartDate: 'Document submission start date',
+      firstName: 'First name',
+      floor: 'Floor',
+      forCommittee: 'For the committee',
+      forPaper: 'For the thesis',
+      forPresentation: 'For the presentation',
+      fullName: 'Full name',
+      fundingForm: 'Funding type',
+      generalAverage: 'Overall average',
+      group: 'Study group',
+      groupStrategy: 'Grouping strategy',
+      hasApplied: 'Application status',
+      hasWrittenExam: 'Written examination',
+      id: 'ID',
+      identificationCode: 'Student registration number',
+      ignoreRequiredDocuments: 'Ignore required documents',
+      impersonatedByUserId: 'Impersonating user',
+      initialGrade: 'Initial grade',
+      isSubmitted: 'Submission status',
+      isSuggested: 'Suggested offers',
+      isValid: 'Validation status',
+      landline: 'Landline',
+      lastName: 'Last name',
+      limit: 'Items per page',
+      locality: 'Locality',
+      location: 'Location',
+      matriculationYear: 'Enrolment year',
+      members: 'Members',
+      merge: 'Merge',
+      minified: 'Compact results',
+      mobilePhone: 'Mobile phone',
+      motherName: "Mother's name",
+      name: 'Name',
+      newPassword: 'New password',
+      offerId: 'Offer',
+      offers: 'Offers',
+      offset: 'Offset',
+      onlyActive: 'Active offers only',
+      onlyMissingPlagiarismReports: 'Missing plagiarism reports only',
+      onlySubmitted: 'Submitted applications only',
+      paperFilters: 'Thesis filters',
+      paperId: 'Thesis',
+      paperPresentationTime: 'Thesis presentation duration',
+      paperSubmissionEndDate: 'Thesis submission deadline',
+      paperType: 'Thesis type',
+      papers: 'Theses',
+      parentInitial: 'Parent initial',
+      password: 'Password',
+      pendingApplicationCount: 'Pending applications',
+      personalEmail: 'Personal email',
+      picture: 'Profile picture',
+      placeOfBirthCountry: 'Country of birth',
+      placeOfBirthCounty: 'County of birth',
+      placeOfBirthLocality: 'Place of birth',
+      profile: 'Profile',
+      promotion: 'Graduating cohort',
+      publicScheduling: 'Public scheduling',
+      replyToEmail: 'Reply email address',
+      requests: 'Requests',
+      role: 'Role',
+      scheduledGrading: 'Scheduled examination time',
+      search: 'Search',
+      secretaryId: 'Secretary',
+      sessionName: 'Session name',
+      severity: 'Severity',
+      sortBy: 'Sort field',
+      sortDirection: 'Sort direction',
+      specializationId: 'Study programme',
+      specializations: 'Study programmes',
+      stair: 'Stair',
+      startTime: 'Start time',
+      state: 'Status',
+      street: 'Street',
+      streetNumber: 'Street number',
+      studentId: 'Student',
+      studentIdentificationCode: 'Student registration number',
+      studentName: 'Student name',
+      studyForm: 'Study form',
+      studyYears: 'Study years',
+      submissionId: 'Submission ID',
+      submitted: 'Submission status',
+      takenSeats: 'Places taken',
+      teacher: 'Teacher',
+      teacherId: 'Teacher',
+      title: 'Title',
+      token: 'Token',
+      topicIds: 'Topics',
+      topics: 'Topics',
+      type: 'Type',
+      types: 'Types',
+      uploadBy: 'Uploader',
+      uploadInstructions: 'Upload instructions',
+      usedTechnologies: 'Technologies used',
+      user: 'User',
+      userExtraDataId: 'Additional user details',
+      userId: 'User',
+      validity: 'Validity',
+      website: 'Website',
+      writtenExamDate: 'Written examination date',
+      writtenExamDisputeEndDate: 'Written examination appeal deadline',
+      writtenExamDisputedGradesPublic: 'Publish grades after appeals',
+      writtenExamGradesPublic: 'Publish initial grades',
+      writtenExamState: 'Written examination status',
+    },
+    http: {
+      badRequest: 'Bad Request',
+      unauthorized: 'Unauthorized',
+      forbidden: 'Forbidden',
+      notFound: 'Not Found',
+      conflict: 'Conflict',
+      tooManyRequests: 'Too many requests. Please try again later.',
+      internal: 'Internal server error',
+      invalidUuid: 'Validation failed (uuid is expected)',
+      methodNotAllowed: 'Method not allowed',
+      payloadTooLarge: 'The request is too large.',
+      unsupportedMediaType: 'Unsupported file or content type.',
+      unprocessableEntity: 'The request could not be processed.',
+      serviceUnavailable: 'The service is temporarily unavailable.',
+      invalidInteger: 'Validation failed: an integer is required.',
+      invalidBoolean: 'Validation failed: a boolean is required.',
+      invalidArray: 'Validation failed: a valid array is required.',
+      invalidNumberItem: 'Item {index} must be a number.',
+      invalidBooleanItem: 'Item {index} must be a boolean.',
+      invalidStringItem: 'Item {index} must be text.',
+    },
+  },
+};

@@ -12,6 +12,7 @@ import { LogName } from "../../lib/enums/log-name.enum";
 import { TeacherImportDto } from "../dto/teacher-import.dto";
 import { ImportJobsService } from "../../common/services/import-jobs.service";
 import { ImportResponse } from "../../lib/interfaces/import-response.interface";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class TeachersService {
@@ -84,7 +85,7 @@ export class TeachersService {
   async findAllByIds(ids: number[]): Promise<Teacher[]> {
     const teachers = await this.teachersRepository.findBy({ id: In(ids) });
     if(teachers.length !== ids.length) {
-      throw new NotFoundException('Unul sau mai mulți profesori nu au fost găsiți.');
+      throw new NotFoundException(translate('errors.teachers.someNotFound'));
     }
     return teachers;
   }

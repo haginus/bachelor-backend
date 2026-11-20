@@ -4,6 +4,7 @@ import { Committee } from "../entities/committee.entity";
 import { Paper } from "../../papers/entities/paper.entity";
 import { ImportResponse } from "../../lib/interfaces/import-response.interface";
 import { ImportJobsService } from "../../common/services/import-jobs.service";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class PaperAutoAssignService {
@@ -71,7 +72,7 @@ export class PaperAutoAssignService {
         return !teacherInCommittee && domainCompatible && topicCompatible;
       });
       if(compatibleCommittees.length == 0) {
-        throw new Error(`Nu a fost găsită nicio comisie compatibilă pentru această lucrare.`);
+        throw new Error(translate('errors.committees.noCompatibleCommittee'));
       }
       const minPaperCount = Math.min(...compatibleCommittees.map(wrapper => wrapper.totalPaperCount));
       const leastBusyCommittee = compatibleCommittees.find(wrapper => wrapper.totalPaperCount === minPaperCount)!;

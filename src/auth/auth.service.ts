@@ -13,6 +13,7 @@ import { randomBytes } from 'crypto';
 import { MailService } from '../mail/mail.service';
 import { captureException } from '@sentry/nestjs';
 import { RefreshTokensService } from './refresh-tokens.service';
+import { translate } from '../i18n/translate';
 
 @Injectable()
 export class AuthService {
@@ -28,13 +29,13 @@ export class AuthService {
   async validateUser(email: string, pass: string): Promise<any> {
     const user = await this.usersService.findOneByEmailNullable(email);
     if(!user) {
-      throw new UnauthorizedException('E-mailul nu a fost găsit.', 'EMAIL_NOT_FOUND');
+      throw new UnauthorizedException(translate('errors.auth.emailNotFound'), 'EMAIL_NOT_FOUND');
     }
     if(!user.password) {
-      throw new UnauthorizedException('Verificați-vă e-mailul pentru a activa acest cont.', 'NOT_ACTIVATED');
+      throw new UnauthorizedException(translate('errors.auth.notActivated'), 'NOT_ACTIVATED');
     }
     if(!compareSync(pass, user.password)) {
-      throw new UnauthorizedException('Parola este incorectă.', 'INVALID_PASSWORD');
+      throw new UnauthorizedException(translate('errors.auth.invalidPassword'), 'INVALID_PASSWORD');
     }
     return user;
   }
@@ -45,7 +46,7 @@ export class AuthService {
 
   async refreshTokens(token: string): Promise<{ accessToken: string; refreshToken: string; }> {
     if(!token) {
-      throw new BadRequestException('Prezentați un refresh token.');
+      throw new BadRequestException(translate('errors.auth.refreshTokenRequired'));
     }
     const refreshToken = await this.refreshTokensService.rotate(token);
     const user = await this.usersService.findOne(refreshToken.userId);
@@ -67,7 +68,7 @@ export class AuthService {
   async switch(userId: number, currentUser: JwtPayload) {
     const user = await this.usersService.findOne(userId);
     if(currentUser.email !== user.email) {
-      throw new UnauthorizedException('Nu aveți permisiunea de a comuta la acest cont.');
+      throw new UnauthorizedException(translate('errors.auth.switchForbidden'));
     }
     const additionalPayload: Partial<JwtPayload> = {};
     if(currentUser._impersonatedBy) {
@@ -102,7 +103,7 @@ export class AuthService {
       relations: { user: true },
     });
     if(!activationToken) {
-      throw new UnauthorizedException('Cod de activare invalid sau expirat.', 'INVALID_ACTIVATION_CODE');
+      throw new UnauthorizedException(translate('errors.auth.invalidActivationCode'), 'INVALID_ACTIVATION_CODE');
     }
     return activationToken;
   }
@@ -120,7 +121,7 @@ export class AuthService {
     manager = manager || this.dataSource.manager;
     const user = await this.usersService.findOneByEmailNullable(email, manager);
     if(!user) {
-      throw new BadRequestException('Contul nu există.');
+      throw new BadRequestException(translate('errors.auth.accountNotFound'));
     }
     const lastTokens = await manager.find(ActivationToken, { 
       where: { user: { id: user.id }, used: false },
@@ -128,7 +129,7 @@ export class AuthService {
       take: 3,
     });
     if(lastTokens.length >= 3 && lastTokens[0].createdAt.getTime() + 60 * 60 * 1000 > Date.now()) {
-      throw new BadRequestException('Ați trimis prea multe cereri de resetare a parolei. Încercați din nou mai târziu.');
+      throw new BadRequestException(translate('errors.auth.tooManyPasswordResets'));
     }
     const activationToken = manager.create(ActivationToken, {
       token: randomBytes(64).toString('hex'),
@@ -138,7 +139,7 @@ export class AuthService {
       await manager.save(activationToken);
       await this.mailService.sendResetPasswordEmail(user, activationToken.token).catch((err) => {
         captureException(err);
-        throw new InternalServerErrorException('Eroare la trimiterea e-mailului de resetare a parolei.');
+        throw new InternalServerErrorException(translate('errors.auth.passwordResetEmailFailed'));
       });
     } catch (error) {
       await manager.remove(activationToken).catch(() => {});

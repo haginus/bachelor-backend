@@ -17,6 +17,7 @@ import { LoggerService } from "../../common/services/logger.service";
 import { LogName } from "../../lib/enums/log-name.enum";
 import { ImportJobsService } from "../../common/services/import-jobs.service";
 import { ImportResponse } from "../../lib/interfaces/import-response.interface";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class StudentsService {
@@ -92,7 +93,7 @@ export class StudentsService {
   async create(dto: StudentDto, requestUser?: User): Promise<Student> {
     const existingUser = await this.usersService.findOneByEmailNullable(dto.email);
     if(existingUser && !dto.merge) {
-      throw new BadRequestException('Adresa de e-mail este deja utilizată.');
+      throw new BadRequestException(translate('errors.students.emailAlreadyUsed'));
     }
     const relations = await this.getRelations(dto);
     const student = this.studentsRepository.create({ ...dto, ...relations });
@@ -113,7 +114,7 @@ export class StudentsService {
   async update(id: number, dto: StudentDto, requestUser?: User): Promise<{ result: Student; documentsGenerated: boolean; }> {
     const existingUser = await this.usersService.findOneByEmailNullable(dto.email);
     if(existingUser && existingUser.id !== id && !dto.merge) {
-      throw new BadRequestException('Adresa de e-mail este deja utilizată.');
+      throw new BadRequestException(translate('errors.students.emailAlreadyUsed'));
     }
     const student = await this.findOne(id);
     const relations = await this.getRelations(dto);
@@ -123,7 +124,7 @@ export class StudentsService {
 
   private async _update(student: Student, requestUser?: User): Promise<{ result: Student; documentsGenerated: boolean; }> {
     if(student.paper && student.paper.isValid !== null) {
-      throw new BadRequestException('Studentul nu poate fi modificat după validarea lucrării acestuia.');
+      throw new BadRequestException(translate('errors.students.validatedPaperReadOnly'));
     }
     const result = await this.studentsRepository.save(student);
     await this.loggerService.log({ name: LogName.UserUpdated, userId: result.id, meta: { payload: student } }, { user: requestUser });
@@ -161,7 +162,7 @@ export class StudentsService {
       const existingUser = existingUsersByEmail[dto.email];
       const studentDto = { ...dto, specializationId };
       if(existingUser && existingUser.type !== UserType.Student) {
-        throw new BadRequestException(`Adresa de e-mail este deja utilizată, dar nu de un student.`);
+        throw new BadRequestException(translate('errors.students.emailUsedByNonStudent'));
       }
       const studentEntity = this.studentsRepository.create({ ...existingUser, ...studentDto, specialization });
       if(existingUser) {

@@ -5,6 +5,8 @@ import { validate } from 'class-validator';
 import csvParser from "csv-parser";
 import { CSV_COLUMNS_KEY, CsvColumnMeta } from "../lib/decorators/csv-column.decorator";
 import { ImportSpecification, ImportSpecificationExampleFile, ImportSpecificationResult } from "../lib/interfaces/import-specification.interface";
+import { localizeValidationErrors, validationMessages } from '../i18n/validation-errors';
+import { translate } from '../i18n/translate';
 
 
 @Injectable()
@@ -12,7 +14,7 @@ export class CsvParserService {
 
   async parse<T extends Record<string, any> = any>(file: Buffer, dto: ClassConstructor<T>): Promise<T[]> {
     if(!file) {
-      throw new BadRequestException('Prezentați un fișier CSV.');
+      throw new BadRequestException(translate('errors.csv.fileRequired'));
     }
 
     const headers = this._getCsvColumns(dto);
@@ -33,15 +35,16 @@ export class CsvParserService {
       const validationErrors = await validate(dtoInstance, {
         whitelist: true,
         forbidNonWhitelisted: true,
+        dismissDefaultMessages: true,
       });
       if (validationErrors.length > 0) {
         errors.push({
           rowIndex: i + 2, // +2 because CSV has header and is 1-based
           row,
-          validationErrors: validationErrors.map(err => ({
+          validationErrors: localizeValidationErrors(validationErrors).map(err => ({
             property: err.property,
             constraints: err.constraints,
-            messages: [...new Set(Object.values(err.constraints || {}))],
+            messages: [...new Set(validationMessages([err]))],
           })),
         });
         continue;
@@ -50,7 +53,7 @@ export class CsvParserService {
     }
     if (errors.length > 0) {
       throw new BadRequestException({
-        message: 'Fișierul CSV conține erori de validare.',
+        message: translate('common.validation.csvInvalid'),
         details: errors,
         code: 'CSV_VALIDATION_ERROR',
       });
@@ -102,12 +105,12 @@ export class CsvParserService {
               const expected = headers[index];
 
               if(!expected) {
-                reject(new BadRequestException(`Lungimea antetului nu coincide cu cea așteptată.`));
+                reject(new BadRequestException(translate('errors.csv.headerLengthMismatch')));
                 return null;
               }
 
               if(normalizeHeader(csvHeader) !== normalizeHeader(expected.name)) {
-                reject(new BadRequestException(`Eroare pe coloana ${index + 1}: se aștepta "${expected.name}", dar s-a găsit "${csvHeader}".`));
+                reject(new BadRequestException(translate('errors.csv.headerMismatch', { column: index + 1, expected: expected.name, actual: csvHeader })));
                 return null;
               }
 
@@ -117,7 +120,7 @@ export class CsvParserService {
         )
         .on('headers', parsedHeaders => {
           if(parsedHeaders.length !== headers.length) {
-            reject(new BadRequestException(`Lungimea antetului nu coincide cu cea așteptată.`));
+            reject(new BadRequestException(translate('errors.csv.headerLengthMismatch')));
           }
         })
         .on('data', data => rows.push(data))
@@ -126,7 +129,7 @@ export class CsvParserService {
           reject(
             error instanceof BadRequestException
               ? error
-              : new BadRequestException(`A apărut o eroare la procesarea fișierului CSV.`),
+              : new BadRequestException(translate('errors.csv.processingFailed')),
           );
         });
     });

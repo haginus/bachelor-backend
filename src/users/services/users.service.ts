@@ -18,6 +18,7 @@ import { LogName } from "../../lib/enums/log-name.enum";
 import { deepDiff } from "../../lib/utils";
 import { instanceToPlain } from "class-transformer";
 import { captureException } from "@sentry/nestjs";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class UsersService {
@@ -71,7 +72,7 @@ export class UsersService {
   async checkEmailExists(email: string, userId?: number): Promise<void> {
     const user = await this.findOneByEmailNullable(email);
     if(user && user.id !== userId) {
-      throw new BadRequestException('E-mailul există deja.');
+      throw new BadRequestException(translate('errors.users.emailExists'));
     }
   }
 
@@ -85,7 +86,7 @@ export class UsersService {
     await activationTokenRepository.save(activationToken);
     await this.mailService.sendWelcomeEmail(user, activationToken.token).catch(err => {
       captureException(err);
-      throw new InternalServerErrorException('Eroare la trimiterea email-ului de activare.');
+      throw new InternalServerErrorException(translate('errors.users.activationEmailFailed'));
     });
   }
 
@@ -98,7 +99,7 @@ export class UsersService {
     if(isStudent(user)) {
       user.topics = await this.topicsService.findByIds(dto.topicIds || []);
       if(user.topics.length === 0) {
-        throw new BadRequestException('Precizați cel puțin o temă.');
+        throw new BadRequestException(translate('errors.users.topicRequired'));
       }
     }
     return this.dataSource.transaction(async manager => {
@@ -115,10 +116,10 @@ export class UsersService {
   async updateExtraData(userId: number, dto: UserExtraDataDto, requestUser: User): Promise<{ result: UserExtraData; documentsGenerated: boolean; }> {
     const user = await this.findOne(userId);
     if(!isStudent(user)) {
-      throw new BadRequestException('Utilizatorul nu este student.');
+      throw new BadRequestException(translate('errors.users.notStudent'));
     }
     if(user.paper?.isValid !== null) {
-      throw new BadRequestException('Datele suplimentare nu pot fi modificate după validarea lucrării.');
+      throw new BadRequestException(translate('errors.users.extraDataReadOnly'));
     }
     if(isStudent(requestUser) && !await this.sessionSettingsService.canUploadSecretaryFiles()) {
       if(user.paper) {
@@ -128,10 +129,10 @@ export class UsersService {
         });
         const documentNamesWithActiveRequests = new Set(requests.filter(r => r.isActive()).map(r => r.documentName));
         if(!documentNamesWithActiveRequests.has('sign_up_form') && !documentNamesWithActiveRequests.has('liquidation_form')) {
-          throw new BadRequestException('Nu se pot modifica datele suplimentare în această perioadă.');
+          throw new BadRequestException(translate('errors.users.extraDataOutsideModificationPeriod'));
         }
       } else {
-        throw new BadRequestException('Nu se pot modifica datele suplimentare în această perioadă.');
+        throw new BadRequestException(translate('errors.users.extraDataOutsideModificationPeriod'));
       }
     }
     const existingExtraData = await this.findExtraDataByUserId(userId);

@@ -1,0 +1,101 @@
+diff --git a/node_modules/nestjs-i18n/dist/i18n.context.d.ts b/node_modules/nestjs-i18n/dist/i18n.context.d.ts
+index 0f61942..6e665c0 100644
+--- a/node_modules/nestjs-i18n/dist/i18n.context.d.ts
++++ b/node_modules/nestjs-i18n/dist/i18n.context.d.ts
+@@ -1,8 +1,8 @@
+ import { ArgumentsHost } from '@nestjs/common';
+-import { I18nTranslator, I18nValidationError } from './interfaces';
++import { I18nTypeOptions, I18nTranslator, I18nValidationError } from './interfaces';
+ import { I18nService, TranslateOptions } from './services/i18n.service';
+ import { Path, PathValue } from './types';
+-export declare class I18nContext<K = Record<string, unknown>> implements I18nTranslator<K> {
++export declare class I18nContext<K = I18nTypeOptions['resources']> implements I18nTranslator<K> {
+     readonly lang: string;
+     readonly service: I18nService<K>;
+     private static storage;
+@@ -15,5 +15,5 @@ export declare class I18nContext<K = Record<string, unknown>> implements I18nTra
+     validate(value: any, options?: TranslateOptions): Promise<I18nValidationError[]>;
+     static create(ctx: I18nContext, next: (...args: any[]) => void): void;
+     static createAsync<T>(ctx: I18nContext, next: (...args: any[]) => Promise<T>): Promise<T>;
+-    static current<K = Record<string, unknown>>(context?: ArgumentsHost): I18nContext<K> | undefined;
++    static current<K = I18nTypeOptions['resources']>(context?: ArgumentsHost): I18nContext<K> | undefined;
+ }
+diff --git a/node_modules/nestjs-i18n/dist/interfaces/i18n-custom-type-options.interface.d.ts b/node_modules/nestjs-i18n/dist/interfaces/i18n-custom-type-options.interface.d.ts
+new file mode 100644
+index 0000000..9ecdd5e
+--- /dev/null
++++ b/node_modules/nestjs-i18n/dist/interfaces/i18n-custom-type-options.interface.d.ts
+@@ -0,0 +1,10 @@
++export interface I18nCustomTypeOptions {}
++
++type $MergeBy<T, K> = Omit<T, keyof K> & K;
++
++export type I18nTypeOptions = $MergeBy<
++  {
++    resources: Record<string, unknown>;
++  },
++  I18nCustomTypeOptions
++>;
+diff --git a/node_modules/nestjs-i18n/dist/interfaces/i18n-translator.interface.d.ts b/node_modules/nestjs-i18n/dist/interfaces/i18n-translator.interface.d.ts
+index 166d5ed..ec2edb7 100644
+--- a/node_modules/nestjs-i18n/dist/interfaces/i18n-translator.interface.d.ts
++++ b/node_modules/nestjs-i18n/dist/interfaces/i18n-translator.interface.d.ts
+@@ -1,7 +1,8 @@
+ import { TranslateOptions } from '../services/i18n.service';
+ import { IfAnyOrNever, Path, PathValue } from '../types';
+ import { I18nValidationError } from './i18n-validation-error.interface';
+-export interface I18nTranslator<K = Record<string, unknown>> {
++import { I18nTypeOptions } from './i18n-custom-type-options.interface';
++export interface I18nTranslator<K = I18nTypeOptions['resources']> {
+     translate<P extends Path<K> = any, R = PathValue<K, P>>(key: P, options?: TranslateOptions): IfAnyOrNever<R, string, R>;
+     t<P extends Path<K> = any, R = PathValue<K, P>>(key: P, options?: TranslateOptions): IfAnyOrNever<R, string, R>;
+     validate(value: any, options?: TranslateOptions): Promise<I18nValidationError[]>;
+diff --git a/node_modules/nestjs-i18n/dist/interfaces/index.d.ts b/node_modules/nestjs-i18n/dist/interfaces/index.d.ts
+index 76b2754..424eef4 100644
+--- a/node_modules/nestjs-i18n/dist/interfaces/index.d.ts
++++ b/node_modules/nestjs-i18n/dist/interfaces/index.d.ts
+@@ -1,3 +1,4 @@
++export * from './i18n-custom-type-options.interface';
+ export * from './i18n-language-resolver.interface';
+ export * from './i18n-options.interface';
+ export * from './i18n-plural.interface';
+diff --git a/node_modules/nestjs-i18n/dist/services/i18n.service.d.ts b/node_modules/nestjs-i18n/dist/services/i18n.service.d.ts
+index 82ab619..54d5b03 100644
+--- a/node_modules/nestjs-i18n/dist/services/i18n.service.d.ts
++++ b/node_modules/nestjs-i18n/dist/services/i18n.service.d.ts
+@@ -1,6 +1,6 @@
+ import { Logger, OnModuleDestroy } from '@nestjs/common';
+ import { BehaviorSubject, Observable } from 'rxjs';
+-import { I18nOptions, I18nTranslation, I18nValidationError } from '..';
++import { I18nTypeOptions, I18nOptions, I18nTranslation, I18nValidationError } from '..';
+ import { I18nLoader } from '../loaders/i18n.loader';
+ import { IfAnyOrNever, Path, PathValue } from '../types';
+ import { I18nTranslator } from '../interfaces';
+@@ -14,7 +14,7 @@ export type TranslateOptions = {
+     defaultValue?: string;
+     debug?: boolean;
+ };
+-export declare class I18nService<K = Record<string, unknown>> implements I18nTranslator<K>, OnModuleDestroy {
++export declare class I18nService<K = I18nTypeOptions['resources']> implements I18nTranslator<K>, OnModuleDestroy {
+     protected readonly i18nOptions: I18nOptions;
+     private readonly logger;
+     private readonly loader;
+diff --git a/node_modules/nestjs-i18n/dist/utils/util.d.ts b/node_modules/nestjs-i18n/dist/utils/util.d.ts
+index b2c8466..8979fde 100644
+--- a/node_modules/nestjs-i18n/dist/utils/util.d.ts
++++ b/node_modules/nestjs-i18n/dist/utils/util.d.ts
+@@ -1,11 +1,11 @@
+-import { I18nOptionResolver, I18nValidationError, I18nValidationException } from '../interfaces';
++import { I18nOptionResolver, I18nValidationError, I18nValidationException, I18nTypeOptions } from '../interfaces';
+ import { ValidationArguments, ValidationError } from 'class-validator';
+ import { I18nService, TranslateOptions } from '../services/i18n.service';
+ import { MiddlewareConsumer } from '@nestjs/common';
+ import { NestMiddlewareConsumer, Path } from '../types';
+ export declare function shouldResolve(e: I18nOptionResolver): any;
+ export declare function i18nValidationErrorFactory(errors: ValidationError[]): I18nValidationException;
+-export declare function i18nValidationMessage<K = Record<string, unknown>>(key: Path<K>, args?: any): (a: ValidationArguments) => string;
+-export declare function formatI18nErrors<K = Record<string, unknown>>(errors: I18nValidationError[], i18n: I18nService<K>, options?: TranslateOptions): I18nValidationError[];
++export declare function i18nValidationMessage<K = I18nTypeOptions['resources']>(key: Path<K>, args?: any): (a: ValidationArguments) => string;
++export declare function formatI18nErrors<K = I18nTypeOptions['resources']>(errors: I18nValidationError[], i18n: I18nService<K>, options?: TranslateOptions): I18nValidationError[];
+ export declare const isNestMiddleware: (consumer: MiddlewareConsumer) => consumer is NestMiddlewareConsumer;
+ export declare const usingFastify: (consumer: NestMiddlewareConsumer) => boolean;

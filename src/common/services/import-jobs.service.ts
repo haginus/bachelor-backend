@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { ImportJob } from "../../lib/classes/import-job";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class ImportJobsService {
@@ -11,7 +12,7 @@ export class ImportJobsService {
   getJob(jobId: string): ImportJob<any, any> {
     const job = this.jobs[jobId];
     if(!job) {
-      throw new BadRequestException(`Import job with ID ${jobId} not found`);
+      throw new BadRequestException(translate('errors.imports.jobNotFound', { jobId }));
     }
     return job;
   }

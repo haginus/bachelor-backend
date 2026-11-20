@@ -22,6 +22,7 @@ import { createReadStream } from "fs";
 import { DocumentReuploadRequest } from "../entities/document-reupload-request.entity";
 import { LoggerService } from "../../common/services/logger.service";
 import { LogName } from "../../lib/enums/log-name.enum";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class DocumentsService {
@@ -82,15 +83,15 @@ export class DocumentsService {
 
   async upload({ name, type, paperId, file }: UploadDocumentDto, user: User) {
     if(type !== DocumentType.Copy) {
-      throw new BadRequestException('Puteți încărca doar documente de tip copie.');
+      throw new BadRequestException(translate('errors.documents.onlyCopiesAllowed'));
     }
     if(!file) {
-      throw new BadRequestException('Fișierul este obligatoriu pentru acest tip de document.');
+      throw new BadRequestException(translate('errors.documents.fileRequired'));
     }
     const { requiredDocument } = await this.checkDocumentWriteAccess({ name, type, paperId }, user);
     const mimeTypes = requiredDocument.acceptedMimeTypes.split(',');
     if(!mimeTypes.includes(file.mimetype)) {
-      throw new BadRequestException(`MIME Type-ul fișierului este invalid. Tipuri acceptate: ${mimeTypes.join(', ')}`);
+      throw new BadRequestException(translate('errors.documents.invalidMimeType', { mimeTypes: mimeTypes.join(', ') }));
     }
     return this.create(
       {
@@ -282,21 +283,21 @@ export class DocumentsService {
 
   private async checkDocumentWriteAccess({ name, type, paperId, isDelete = false }: { name: string; type: DocumentType; paperId: number; isDelete?: boolean }, user?: User) {
     if(type == DocumentType.Generated) {
-      throw new BadRequestException('Nu puteți modifica un document de tip generat.');
+      throw new BadRequestException(translate('errors.documents.generatedDocumentReadOnly'));
     }
     const paper = await this.papersRepository.findOne({ where: { id: paperId } });
     if(!paper) {
-      throw new NotFoundException('Lucrarea nu a fost găsită.');
+      throw new NotFoundException(translate('errors.papers.notFound'));
     }
     if(paper.isValid === false) {
-      throw new BadRequestException('Nu puteți încărca documente pentru o lucrare invalidă.');
+      throw new BadRequestException(translate('errors.documents.invalidPaper'));
     }
     const requiredDocument = paper.requiredDocuments.find(doc => doc.name === name);
     if(!requiredDocument) {
-      throw new BadRequestException('Document invalid.');
+      throw new BadRequestException(translate('errors.documents.invalidDocument'));
     }
     if(!requiredDocument.types[type]) {
-      throw new BadRequestException('Tip de document invalid.');
+      throw new BadRequestException(translate('errors.documents.invalidDocumentType'));
     }
     if(user && user.type !== UserType.Admin && user.type !== UserType.Secretary) {
       switch(requiredDocument.uploadBy) {
@@ -305,7 +306,7 @@ export class DocumentsService {
             throw new ForbiddenException();
           }
           if(!await this._studentCanUpload(requiredDocument.category) && !await this._hasReuploadRequest(paperId, name)) {
-            throw new BadRequestException("Nu suntem în termenul în care puteți modifica acest document.");
+            throw new BadRequestException(translate('errors.documents.outsideModificationPeriod'));
           }
           break;
         case DocumentUploadPerspective.Teacher:
@@ -328,14 +329,14 @@ export class DocumentsService {
         if(type === DocumentType.Signed) {
           const generatedDocument = existingDocuments.find(doc => doc.type === DocumentType.Generated);
           if(!generatedDocument) {
-            throw new BadRequestException('Documentul generat nu există.');
+            throw new BadRequestException(translate('errors.documents.generatedDocumentNotFound'));
           }
           if(existingDocuments.some(doc => doc.type === DocumentType.Signed)) {
-            throw new BadRequestException('Documentul este deja semnat.');
+            throw new BadRequestException(translate('errors.documents.alreadySigned'));
           }
         } else if(type === DocumentType.Copy) {
           if(existingDocuments.some(doc => doc.type === DocumentType.Copy)) {
-            throw new BadRequestException('Documentul este deja încărcat.');
+            throw new BadRequestException(translate('errors.documents.alreadyUploaded'));
           }
         }
       }
@@ -348,7 +349,7 @@ export class DocumentsService {
         (requiredDocument.uploadBy === DocumentUploadPerspective.Teacher && (await this.sessionSettingsService.getSettings()).allowPaperGrading && user?.type !== UserType.Admin && user?.type !== UserType.Secretary)
       )
     ) {
-      throw new BadRequestException('Perioada de încărcare a documentelor a expirat.');
+      throw new BadRequestException(translate('errors.documents.uploadPeriodExpired'));
     }
     return { requiredDocument, paper };
   }

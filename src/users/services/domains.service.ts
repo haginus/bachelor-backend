@@ -6,6 +6,7 @@ import { DomainDto } from "../dto/domain.dto";
 import { Specialization } from "../entities/specialization.entity";
 import { SpecializationDto } from "../dto/specialization.dto";
 import { AdminsService } from "./admins.service";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class DomainsService {
@@ -51,7 +52,7 @@ export class DomainsService {
   async findAllByIds(ids: number[]): Promise<Domain[]> {
     const domains = await this.domainsRepository.findBy({ id: In(ids) });
     if(domains.length !== ids.length) {
-      throw new NotFoundException('Unul sau mai multe domenii nu au fost găsite.');
+      throw new NotFoundException(translate('errors.domains.someNotFound'));
     }
     return domains;
   }
@@ -99,7 +100,7 @@ export class DomainsService {
   async delete(id: number): Promise<void> {
     const domain = await this.findOne(id);
     if(domain.studentCount > 0) {
-      throw new BadRequestException('Acest domeniu nu poate fi șters, deoarece are studenți.');
+      throw new BadRequestException(translate('errors.domains.hasStudents'));
     }
     await this.domainsRepository.remove(domain);
   }

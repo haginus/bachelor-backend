@@ -23,6 +23,7 @@ import { captureException } from "@sentry/nestjs";
 import { Submission } from "../../grading/entities/submission.entity";
 import { UpdatePaperDto } from "../dto/update-paper.dto";
 import { PaperDocumentArchiveQueryDto } from "../dto/paper-document-archive-query.dto";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class PapersService {
@@ -206,7 +207,7 @@ export class PapersService {
       }
       const sessionSettings = await this.sessionSettingsService.getSettings();
       if(!sessionSettings.canApply()) {
-        throw new BadRequestException('Nu se pot crea lucrări în afara perioadei de asociere.');
+        throw new BadRequestException(translate('errors.papers.outsideAllocationPeriod'));
       }
     }
     const student = await this.dataSource.getRepository(Student).findOne({
@@ -218,13 +219,13 @@ export class PapersService {
       },
     });
     if(!student) {
-      throw new BadRequestException('Studentul specificat nu există.');
+      throw new BadRequestException(translate('errors.papers.studentNotFound'));
     }
     if(student.paper) {
-      throw new BadRequestException('Studentul specificat are deja o lucrare asociată.');
+      throw new BadRequestException(translate('errors.papers.studentAlreadyAssigned'));
     }
     const teacher = await this.dataSource.getRepository(Teacher).findOneByOrFail({ id: dto.teacherId }).catch(() => {
-      throw new BadRequestException('Profesorul specificat nu există.');
+      throw new BadRequestException(translate('errors.papers.teacherNotFound'));
     });
     const topics = await this.topicsService.findByIds(dto.topicIds);
     const paper = this.dataSource.getRepository(Paper).create({
@@ -271,7 +272,7 @@ export class PapersService {
   async update(paperId: number, dto: UpdatePaperDto, user?: User): Promise<{ result: Paper; documentsGenerated?: boolean; }> {
     const paper = await this.findOne(paperId, user);
     if(paper.isValid !== null) {
-      throw new BadRequestException('Nu se pot face modificări asupra unei lucrări deja validate.');
+      throw new BadRequestException(translate('errors.papers.validatedPaperReadOnly'));
     }
     if(user?.type === UserType.Student) {
       const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -279,16 +280,16 @@ export class PapersService {
       const now = Date.now();
       const endDateSecretary = inclusiveDate(sessionSettings.fileSubmissionEndDate);
       if(now > endDateSecretary.getTime()) {
-        throw new BadRequestException('Nu se pot face modificări asupra lucrării după data limită de depunere a lucrărilor.');
+        throw new BadRequestException(translate('errors.papers.submissionDeadlinePassed'));
       }
       if(paper.createdAt.getTime() + SEVEN_DAYS_MS > now && !(now + SEVEN_DAYS_MS >= endDateSecretary.getTime())) {
-        throw new BadRequestException('Nu se pot face modificări asupra lucrării în primele 7 zile de la creare.');
+        throw new BadRequestException(translate('errors.papers.initialModificationRestriction'));
       }
     }
     const topics = await this.topicsService.findByIds(dto.topicIds);
     const teacher = dto.teacherId && dto.teacherId !== paper.teacherId 
       ? await this.dataSource.getRepository(Teacher).findOneBy({ id: dto.teacherId }).catch(() => {
-          throw new BadRequestException('Profesorul specificat nu există.');
+          throw new BadRequestException(translate('errors.papers.teacherNotFound'));
         })
       : null;
     const newPaper = this.papersRepository.create({ 
@@ -317,20 +318,20 @@ export class PapersService {
   async validate(dto: ValidatePaperDto, user?: User): Promise<Paper> {
     const paper = await this.findOne(dto.paperId);
     if(!paper.student.submission?.isSubmitted) {
-      throw new BadRequestException('Lucrarea nu a fost înscrisă.');
+      throw new BadRequestException(translate('errors.papers.notRegistered'));
     }
     if(paper.isValid !== null) {
-      throw new BadRequestException('Lucrarea a fost deja validată.');
+      throw new BadRequestException(translate('errors.papers.alreadyValidated'));
     }
     if(dto.isValid) {
       const generalAverage = dto.generalAverage || paper.student.generalAverage;
       if(!generalAverage || generalAverage < 5) {
-        throw new BadRequestException('Media generală trebuie să fie cel puțin 5 pentru ca lucrarea să fie validată.');
+        throw new BadRequestException(translate('errors.papers.insufficientAverage'));
       }
       if(!dto.ignoreRequiredDocuments) {
         const missingDocuments = paper.getMissingRequiredDocuments().filter(document => document.uploadBy === 'student');
         if(missingDocuments.length > 0) {
-          throw new BadRequestException(`Lucrarea nu conține toate documentele necesare. Validarea poate fi făcută prin ignorarea expresă a acestui fapt. Lipsesc: ${missingDocuments.map(d => d.title).join(', ')}.`);
+          throw new BadRequestException(translate('errors.papers.missingRequiredDocuments', { documents: missingDocuments.map(d => d.title).join(', ') }));
         }
       }
       paper.isValid = true;
@@ -382,7 +383,7 @@ export class PapersService {
   async undoValidation(paperId: number, user?: User): Promise<Paper> {
     const paper = await this.findOne(paperId);
     if(paper.isValid === null) {
-      throw new BadRequestException('Lucrarea nu a fost validată.');
+      throw new BadRequestException(translate('errors.papers.notValidated'));
     }
     paper.isValid = null;
     return this.dataSource.transaction(async manager => {

@@ -8,6 +8,7 @@ import { Student, User } from "../entities/user.entity";
 import { MailService } from "../../mail/mail.service";
 import { SignUpRequestPartialDto } from "../dto/sign-up-request-partial.dto";
 import { StudentsService } from "./students.service";
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class SignUpRequestsService {
@@ -48,7 +49,7 @@ export class SignUpRequestsService {
       (await this.signUpRequestsRepository.findOneBy({ email }))
     );
     if(entity) {
-      throw new ConflictException('Acest e-mail este deja înregistrat sau cererea este în curs de procesare.');
+      throw new ConflictException(translate('errors.signUpRequests.emailAlreadyRegistered'));
     }
   }
 
@@ -68,7 +69,7 @@ export class SignUpRequestsService {
     const signUpRequest = await this.findOne(id);
     const specializationId = additionalChanges?.specializationId || signUpRequest.specialization?.id;
     if(!specializationId) {
-      throw new BadRequestException('Specializarea este obligatorie.');
+      throw new BadRequestException(translate('errors.signUpRequests.specializationRequired'));
     }
     const studentDto = {
       ...signUpRequest,
