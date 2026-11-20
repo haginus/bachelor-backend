@@ -1,26 +1,26 @@
 import { Expose } from "class-transformer";
 import { DocumentCategory } from "../enums/document-category.enum";
 import { DocumentUploadPerspective } from "../enums/document-upload-perspective.enum";
-import { RequiredDocumentTypes } from "../interfaces/required-document-spec";
+import type { RequiredDocumentTypes } from "../interfaces/required-document-spec";
 import { mimeTypeExtensions } from "../mimes";
 import { requiredDocumentSpecs } from "../required-document-specs";
+import type { TranslatableString } from "../../i18n/types";
 
 export class RequiredDocumentDto {
   @Expose()
-  name: string;
+  name!: string;
 
   @Expose()
-  title: string;
+  title!: TranslatableString;
 
   @Expose()
-  category: DocumentCategory;
+  category!: DocumentCategory;
 
   @Expose()
-  // @ts-ignore
-  types: RequiredDocumentTypes;
+  types!: RequiredDocumentTypes;
 
   @Expose()
-  acceptedMimeTypes: string;
+  acceptedMimeTypes!: string;
 
   @Expose()
   get acceptedExtensions(): string[] {
@@ -28,10 +28,10 @@ export class RequiredDocumentDto {
   }
 
   @Expose()
-  uploadBy: DocumentUploadPerspective;
+  uploadBy!: DocumentUploadPerspective;
 
   @Expose()
-  uploadInstructions?: string;
+  uploadInstructions?: TranslatableString;
 
   getGenerationMetadata(generationProps?: Record<string, any>): Record<string, any> | undefined {
     return requiredDocumentSpecs.find(spec => spec.name === this.name)?.getGenerationMetadata?.(generationProps);

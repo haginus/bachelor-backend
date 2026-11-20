@@ -11,5 +11,5 @@ export function normalizeLanguage(
 }
 
 export type TranslatableString = {
-  [localeId in AppLocaleId]?: string;
+  [localeId in AppLocaleId]: string;
 };

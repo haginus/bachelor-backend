@@ -23,7 +23,7 @@ import { captureException } from "@sentry/nestjs";
 import { Submission } from "../../grading/entities/submission.entity";
 import { UpdatePaperDto } from "../dto/update-paper.dto";
 import { PaperDocumentArchiveQueryDto } from "../dto/paper-document-archive-query.dto";
-import { translate } from '../../i18n/translate';
+import { translate, translateString } from '../../i18n/translate';
 
 @Injectable()
 export class PapersService {
@@ -331,7 +331,7 @@ export class PapersService {
       if(!dto.ignoreRequiredDocuments) {
         const missingDocuments = paper.getMissingRequiredDocuments().filter(document => document.uploadBy === 'student');
         if(missingDocuments.length > 0) {
-          throw new BadRequestException(translate('errors.papers.missingRequiredDocuments', { documents: missingDocuments.map(d => d.title).join(', ') }));
+          throw new BadRequestException(translate('errors.papers.missingRequiredDocuments', { documents: missingDocuments.map(d => translateString(d.title)).join(', ') }));
         }
       }
       paper.isValid = true;

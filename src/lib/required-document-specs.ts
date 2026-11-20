@@ -5,7 +5,7 @@ import { RequiredDocumentSpec } from "./interfaces/required-document-spec";
 import { StudentDocumentGenerationProps } from "./interfaces/student-document-generation-props.interface";
 
 const liquidationForm: RequiredDocumentSpec = {
-  title: 'Formular de lichidare',
+  title: { ro: 'Formular de lichidare', en: 'Clearance form' },
   name: 'liquidation_form',
   category: DocumentCategory.SecretaryFiles,
   types: { generated: true, signed: true },
@@ -54,7 +54,7 @@ const liquidationForm: RequiredDocumentSpec = {
 
 export const requiredDocumentSpecs: RequiredDocumentSpec[] = [
   {
-    title: 'Cerere de înscriere',
+    title: { ro: 'Cerere de înscriere', en: 'Registration form' },
     name: 'sign_up_form',
     category: DocumentCategory.SecretaryFiles,
     types: { generated: true, signed: true },
@@ -105,7 +105,7 @@ export const requiredDocumentSpecs: RequiredDocumentSpec[] = [
     })
   },
   {
-    title: 'Declarație pe proprie răspundere',
+    title: { ro: 'Declarație pe proprie răspundere', en: 'Statutory declaration' },
     name: 'statutory_declaration',
     category: DocumentCategory.SecretaryFiles,
     types: { generated: true, signed: true },
@@ -134,13 +134,16 @@ export const requiredDocumentSpecs: RequiredDocumentSpec[] = [
   {
     ...liquidationForm,
     types: { generated: true, copy: true },
-    uploadInstructions: 'Descărcați și listați șablonul generat. Semnați documentul, apoi obțineți semnăturile de la serviciile menționate în formular. Încărcați copia scanată a formularului în platformă.',
+    uploadInstructions: {
+      ro: 'Descărcați și listați șablonul generat. Semnați documentul, apoi obțineți semnăturile de la serviciile menționate în formular. Încărcați copia scanată a formularului în platformă.',
+      en: 'Download and print the generated template. Sign the document, then obtain the signatures from the departments listed on the form. Upload a scanned copy of the form to the platform.',
+    },
     onlyFor({ paper, sessionSettings }) {
       return paper.student.promotion != sessionSettings.currentPromotion;
     },
   },
   {
-    title: 'Carte de identitate',
+    title: { ro: 'Carte de identitate', en: 'Identity card' },
     name: 'identity_card',
     category: DocumentCategory.SecretaryFiles,
     types: { copy: true },
@@ -148,7 +151,7 @@ export const requiredDocumentSpecs: RequiredDocumentSpec[] = [
     uploadBy: DocumentUploadPerspective.Student,
   },
   {
-    title: 'Certificat de naștere',
+    title: { ro: 'Certificat de naștere', en: 'Birth certificate' },
     name: 'birth_certificate',
     category: DocumentCategory.SecretaryFiles,
     types: { copy: true },
@@ -156,7 +159,7 @@ export const requiredDocumentSpecs: RequiredDocumentSpec[] = [
     uploadBy: DocumentUploadPerspective.Student,
   },
   {
-    title: 'Certificat de căsătorie',
+    title: { ro: 'Certificat de căsătorie', en: 'Marriage certificate' },
     name: 'marriage_certificate',
     category: DocumentCategory.SecretaryFiles,
     types: { copy: true },
@@ -165,7 +168,7 @@ export const requiredDocumentSpecs: RequiredDocumentSpec[] = [
     uploadBy: DocumentUploadPerspective.Student,
   },
   {
-    title: 'Certificat de competență lingvistică',
+    title: { ro: 'Certificat de competență lingvistică', en: 'Language proficiency certificate' },
     name: 'language_certificate',
     category: DocumentCategory.SecretaryFiles,
     types: { copy: true },
@@ -174,7 +177,7 @@ export const requiredDocumentSpecs: RequiredDocumentSpec[] = [
     uploadBy: DocumentUploadPerspective.Student,
   },
   {
-    title: 'Diplomă de bacalaureat',
+    title: { ro: 'Diplomă de bacalaureat', en: 'Baccalaureate diploma' },
     name: 'bacalaureat_diploma',
     category: DocumentCategory.SecretaryFiles,
     types: { copy: true },
@@ -182,7 +185,7 @@ export const requiredDocumentSpecs: RequiredDocumentSpec[] = [
     uploadBy: DocumentUploadPerspective.Student,
   },
   {
-    title: 'Diplomă de licență',
+    title: { ro: 'Diplomă de licență', en: 'Bachelor’s degree diploma' },
     name: 'bachelor_diploma',
     category: DocumentCategory.SecretaryFiles,
     types: { copy: true },
@@ -191,16 +194,19 @@ export const requiredDocumentSpecs: RequiredDocumentSpec[] = [
     uploadBy: DocumentUploadPerspective.Student,
   },
   {
-    title: 'Formular absolventi.unibuc.ro',
+    title: { ro: 'Formular absolventi.unibuc.ro', en: 'absolventi.unibuc.ro form' },
     name: 'graduate_form',
     category: DocumentCategory.SecretaryFiles,
     types: { copy: true },
     acceptedMimeTypes: 'application/pdf',
     uploadBy: DocumentUploadPerspective.Student,
-    uploadInstructions: 'Accesați pagina web absolventi.unibuc.ro, completați formularul și descărcați rezultatul în format PDF. Încărcați apoi documentul în platformă.',
+    uploadInstructions: {
+      ro: 'Accesați pagina web absolventi.unibuc.ro, completați formularul și descărcați rezultatul în format PDF. Încărcați apoi documentul în platformă.',
+      en: 'Visit absolventi.unibuc.ro, complete the form and download it as a PDF. Then upload the document to the platform.',
+    },
   },
   {
-    title: 'Lucrare de licență',
+    title: { ro: 'Lucrare de licență', en: 'Bachelor’s thesis' },
     name: 'paper',
     category: DocumentCategory.PaperFiles,
     types: { copy: true },
@@ -209,7 +215,7 @@ export const requiredDocumentSpecs: RequiredDocumentSpec[] = [
     uploadBy: DocumentUploadPerspective.Student,
   },
   {
-    title: 'Proiect de diplomă',
+    title: { ro: 'Proiect de diplomă', en: 'Diploma project' },
     name: 'paper',
     category: DocumentCategory.PaperFiles,
     types: { copy: true },
@@ -218,7 +224,7 @@ export const requiredDocumentSpecs: RequiredDocumentSpec[] = [
     uploadBy: DocumentUploadPerspective.Student,
   },
   {
-    title: 'Lucrare de disertație',
+    title: { ro: 'Lucrare de disertație', en: 'Master’s dissertation' },
     name: 'paper',
     category: DocumentCategory.PaperFiles,
     types: { copy: true },
@@ -227,7 +233,7 @@ export const requiredDocumentSpecs: RequiredDocumentSpec[] = [
     uploadBy: DocumentUploadPerspective.Student,
   },
   {
-    title: 'Referat coordonator științific',
+    title: { ro: 'Referat coordonator științific', en: 'Supervisor’s report' },
     name: 'plagiarism_report',
     category: DocumentCategory.PaperFiles,
     types: { copy: true },
@@ -235,7 +241,7 @@ export const requiredDocumentSpecs: RequiredDocumentSpec[] = [
     uploadBy: DocumentUploadPerspective.Teacher,
   },
   {
-    title: 'Referat preliminar comisie',
+    title: { ro: 'Referat preliminar comisie', en: 'Preliminary committee report' },
     name: 'committee_report',
     category: DocumentCategory.PaperFiles,
     types: { copy: true },
@@ -243,7 +249,7 @@ export const requiredDocumentSpecs: RequiredDocumentSpec[] = [
     uploadBy: DocumentUploadPerspective.Committee,
   },
   {
-    title: 'Raport Turnitin',
+    title: { ro: 'Raport Turnitin', en: 'Turnitin report' },
     name: 'committee_turnitin',
     category: DocumentCategory.PaperFiles,
     types: { copy: true },

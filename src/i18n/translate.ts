@@ -1,5 +1,10 @@
 import { I18nContext, I18nTypeOptions, Path } from 'nestjs-i18n';
 import resources from './resources';
+import { normalizeLanguage, TranslatableString } from './types';
+
+export function translateString(value: TranslatableString): string {
+  return value[normalizeLanguage(I18nContext.current()?.lang)];
+}
 
 export type TranslationKey = Path<I18nTypeOptions['resources']>;
 

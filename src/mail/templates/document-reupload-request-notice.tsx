@@ -4,17 +4,18 @@ import { MailScreen } from '../partials/mail-screen';
 import { styles } from "../styles";
 import { User } from '../../users/entities/user.entity';
 import { DocumentReuploadRequest } from '../../papers/entities/document-reupload-request.entity';
-import { requiredDocumentSpecs } from '../../lib/required-document-specs';
+import { RequiredDocumentDto } from '../../lib/dto/required-document.dto';
 import { indexArray } from '../../lib/utils';
 
 interface EmailProps {
   user: User;
   requests: DocumentReuploadRequest[];
+  requiredDocuments: RequiredDocumentDto[];
   url: string;
 }
 
-export default function DocumentReuploadRequestNotice({ user, requests, url }: EmailProps) {
-  const requiredDocuments = indexArray(requiredDocumentSpecs, (doc) => doc.name);
+export default function DocumentReuploadRequestNotice({ user, requests, url, requiredDocuments }: EmailProps) {
+  const documentsByName = indexArray(requiredDocuments, (doc) => doc.name);
   const formatDate = (date: Date) => new Date(date).toLocaleDateString('ro-RO', { year: 'numeric', month: 'long', day: 'numeric' });
   return (
     <MailScreen heading={`Solicitare de reîncărcare a documentelor`}>
@@ -29,7 +30,7 @@ export default function DocumentReuploadRequestNotice({ user, requests, url }: E
           {requests.map((request, index) => (
             <li key={index}>
               <Text style={{ ...styles.paragraph, margin: '0', marginBottom: '8px' }}>
-                {requiredDocuments[request.documentName].title} – până pe {formatDate(request.deadline)}
+                {documentsByName[request.documentName].title.ro} – până pe {formatDate(request.deadline)}
                 {'\n'}
                 <i style={{ fontSize: '13px' }}>{request.comment}</i>
               </Text>

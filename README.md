@@ -51,9 +51,8 @@ are translated. Error responses retain their status codes and payload shape, inc
 Service errors use the domain-specific keys under `errors` in both catalogues. Their
 HTTP status codes, authentication error codes and structured response details are
 preserved. Dynamic values (IDs, topic names, MIME types and CSV column names) are
-passed as interpolation arguments. Required document specifications, including their
-titles and instructions, are unchanged; missing-document errors include those existing
-titles in the translated message.
+passed as interpolation arguments. Missing-document errors resolve document titles
+in the request language.
 
 For explicit validator messages, use a callback so the language is resolved when
 validation runs, rather than at application startup:
@@ -62,9 +61,20 @@ validation runs, rather than at application startup:
 @Max(10, { message: () => translate('common.validation.initialGradeRange') })
 ```
 
-`src/i18n/types.ts` defines `AppLocaleId`, language normalisation and the optional
-`TranslatableString` map (`{ ro?: string; en?: string }`) for future multilingual data.
-It does not change stored document specifications or automatically translate responses.
+`src/i18n/types.ts` defines `AppLocaleId`, language normalisation and the
+`TranslatableString` map (`{ ro: string; en: string }`). Required document titles and
+optional upload instructions use this map in both the definitions and each paper's
+stored `requiredDocuments` snapshot. The API always returns both languages; the frontend
+selects the display text with its `translate` pipe. Archive and download filenames,
+official reports and document titles in Romanian emails explicitly use `ro`.
+
+The `TranslateRequiredDocuments1795197815973` data migration updates existing snapshots
+by document name, including soft-deleted papers. It distinguishes the `paper` title by
+paper type and liquidation-form instructions by the stored copy requirement. All rows
+are checked before any updates; an unknown document name or paper variant aborts with
+the affected paper ID. Other requirement fields are preserved. The migration contains
+a frozen translation snapshot, and reverting it restores Romanian strings. Run the
+migration with the backend/frontend update before serving the new document contract.
 
 `nestjs-i18n` is pinned to `10.6.0`. The patch in `patches/` adds resource typing through
 module augmentation, matching FMI Identity. `postinstall` applies it with

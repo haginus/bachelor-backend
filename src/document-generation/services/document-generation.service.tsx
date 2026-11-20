@@ -19,7 +19,6 @@ import { Committee } from "../../grading/entities/committee.entity";
 import { CommitteeCatalog as CommitteeCatalogPdf } from "../templates/committee-catalog";
 import { CommitteeCatalog as CommitteeCatalogDocx, FinalCatalog as FinalCatalogDocx, WrittenExamCatalog as WrittenExamCatalogDocx } from "../word-templates";
 import { CommitteeFinalCatalog as CommitteeFinalCatalogPdf } from "../templates/committee-final-catalog";
-import { requiredDocumentSpecs } from "../../lib/required-document-specs";
 import archiver, { ArchiverOptions } from "archiver";
 import { Document } from "../../papers/entities/document.entity";
 import { mimeTypeExtensions } from "../../lib/mimes";
@@ -729,7 +728,7 @@ export class DocumentGenerationService {
       if(groupStrategy === 'paper') {
         return `${studentName}, ${paper.title}`;
       } else if(groupStrategy === 'document_name') {
-        return requiredDoc.title;
+        return requiredDoc.title.ro;
       } else {
         throw new InternalServerErrorException(translate('errors.documents.invalidGroupStrategy', { groupStrategy }));
       }
@@ -739,7 +738,7 @@ export class DocumentGenerationService {
       const requiredDoc = requiredDocumentsIndex[document.name];
       const extension = mimeTypeExtensions[document.mimeType];
       if(groupStrategy === 'paper') {
-        return `${requiredDoc.title} - ${studentName}.${extension}`;
+        return `${requiredDoc.title.ro} - ${studentName}.${extension}`;
       } else if(groupStrategy === 'document_name') {
         return `${studentName}, ${paper.title}.${extension}`;
       } else {
@@ -858,9 +857,9 @@ export class DocumentGenerationService {
       
       // Student documents
       const studentCount = students.length;
-      const requiredDocumentsIndex = indexArray(requiredDocumentSpecs, doc => doc.name);
       for(let i = 0; i < studentCount; i++) {
         const student = students[i];
+        const requiredDocumentsIndex = indexArray(student.paper.requiredDocuments, doc => doc.name);
         const domain = student.specialization.domain;
         const directoryName = `Studenți/${domain.name}_${DOMAIN_TYPES[domain.type]}/${student.group}_${student.fullName}`;
 
@@ -876,7 +875,7 @@ export class DocumentGenerationService {
           const requiredDoc = requiredDocumentsIndex[document.name];
           const extension = mimeTypeExtensions[document.mimeType];
           const buffer = createReadStream(getDocumentStoragePath(`${document.id}.${extension}`));
-          archive.append(buffer, { prefix: directoryName, name: `${requiredDoc.title} - ${student.fullName}.${extension}` });
+          archive.append(buffer, { prefix: directoryName, name: `${requiredDoc.title.ro} - ${student.fullName}.${extension}` });
         });
 
         progressTracker.setProgress('student_documents', (i + 1) / studentCount);

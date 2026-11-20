@@ -116,14 +116,15 @@ export class MailService {
     });
   }
 
-  async sendDocumentReuploadRequestNoticeEmail(user: User, requests: DocumentReuploadRequest[], requestUser?: User) {
+  async sendDocumentReuploadRequestNoticeEmail(paper: Paper, requests: DocumentReuploadRequest[], requestUser?: User) {
+    const user = paper.student;
     const url = `${this.frontendUrl}/student/submission`;
     return this.mailerService.sendMail({
       to: user.email,
       replyTo: filterFalsy([requestUser?.email, this.sysadminEmail]),
       subject: 'Solicitare de reîncărcare a documentelor',
       template: './document-reupload-request-notice',
-      context: { user, requests, url },
+      context: { user, requests, url, requiredDocuments: paper.requiredDocuments },
     });
   }
 
