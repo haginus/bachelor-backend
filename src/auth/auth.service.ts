@@ -5,7 +5,7 @@ import { compareSync, hashSync } from 'bcrypt';
 import { User } from '../users/entities/user.entity';
 import { instanceToPlain } from 'class-transformer';
 import { AuthResponse, UserArea } from '../lib/interfaces/auth-response.interface';
-import { JwtPayload, SessionArea } from '../lib/interfaces/jwt-payload.interface';
+import { JwtPayload, RequestUser, SessionArea } from '../lib/interfaces/jwt-payload.interface';
 import { UserType } from '../lib/enums/user-type.enum';
 import { DataSource, EntityManager } from 'typeorm';
 import { ActivationToken } from '../users/entities/activation-token.entity';
@@ -18,6 +18,13 @@ import { IdentityClientService } from '../identity/identity-client.service';
 import { IdentitySyncService } from '../identity/identity-sync.service';
 import { SignInWithIdentityDto } from './dto/sign-in-with-identity.dto';
 import { translate } from '../i18n/translate';
+import { SudoService } from './sudo.service';
+import { SudoDto } from './dto/sudo.dto';
+
+/** FMI Identity asks for the password again if it was entered longer ago than this. */
+const SUDO_MAX_AGE_SECONDS = 5 * 60;
+/** Time to return from FMI Identity, also covering small differences between the clocks of the servers. */
+const SUDO_RETURN_SECONDS = 60;
 
 @Injectable()
 export class AuthService {
@@ -30,6 +37,7 @@ export class AuthService {
     private readonly mailService: MailService,
     private readonly identityClient: IdentityClientService,
     private readonly identitySync: IdentitySyncService,
+    private readonly sudoService: SudoService,
   ) {}
 
   async validateUser(email: string, pass: string): Promise<any> {
@@ -135,9 +143,45 @@ export class AuthService {
     return this.createAuthResponse(user, area, additionalPayload);
   }
 
-  // TODO: replace with a recent FMI Identity sign-in. Until then, any password is accepted.
-  async validateSudoPassword(_sudoPassword: string, user: JwtPayload): Promise<boolean> {
-    return user.type === UserType.Admin;
+  /** What the frontend needs to know to start sudo mode. `identity` is null if the password is needed instead. */
+  async getSudoStatus(currentUser: RequestUser) {
+    const user = await this.usersService.findOne(currentUser.id);
+    return {
+      expiresAt: await this.sudoService.getExpirationDate(currentUser),
+      identity: this.usesIdentityForSudo(user) ? this.identityClient.getSignInConfig(SUDO_MAX_AGE_SECONDS) : null,
+    };
+  }
+
+  async startSudo({ code, codeVerifier, password }: SudoDto, currentUser: RequestUser): Promise<{ expiresAt: Date }> {
+    if(currentUser.type !== UserType.Admin || currentUser._impersonatedBy) {
+      throw new ForbiddenException();
+    }
+    const user = await this.usersService.findOne(currentUser.id);
+    if(this.usesIdentityForSudo(user)) {
+      await this.confirmWithIdentity(user, code, codeVerifier);
+    } else if(!password || !user.passwordHash || !compareSync(password, user.passwordHash)) {
+      throw new ForbiddenException(translate('errors.auth.invalidPassword'), 'INVALID_PASSWORD');
+    }
+    return { expiresAt: await this.sudoService.start(currentUser) };
+  }
+
+  private usesIdentityForSudo(user: User): boolean {
+    return !!user.identityId && this.identityClient.isConfigured;
+  }
+
+  private async confirmWithIdentity(user: User, code?: string, codeVerifier?: string) {
+    if(!code) {
+      throw new BadRequestException(translate('errors.identity.signInFailed'), 'IDENTITY_SIGN_IN_FAILED');
+    }
+    const { user: identityUser, authTime } = await this.identityClient.exchangeCode(code, codeVerifier);
+    if(identityUser.id !== user.identityId) {
+      throw new ForbiddenException(translate('errors.auth.sudoOtherUser'), 'SUDO_OTHER_USER');
+    }
+    // The requested age is part of the address opened by the user, who could have changed it.
+    const maxAgeMs = (SUDO_MAX_AGE_SECONDS + SUDO_RETURN_SECONDS) * 1000;
+    if(!authTime || Date.now() - authTime.getTime() > maxAgeMs) {
+      throw new ForbiddenException(translate('errors.auth.sudoNotRecent'), 'SUDO_NOT_RECENT');
+    }
   }
 
   async impersonate(userId: number, impersonator: JwtPayload, requestedArea?: SessionArea) {

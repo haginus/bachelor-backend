@@ -10,6 +10,7 @@ import { UserHydrationInterceptor } from './auth/interceptors/user-hydration.int
 import { CommonModule } from './common/common.module';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { safePath } from './lib/utils';
+import { SudoModule } from './auth/sudo.module';
 import { SudoGuard } from './auth/guards/sudo.guard';
 import { OffersModule } from './offers/offers.module';
 import { ApplicationSubscriber } from './offers/subscribers/application.subscriber';
@@ -64,6 +65,7 @@ import { AppI18nModule } from './i18n/app-i18n.module';
     FeedbackModule,
     UsersModule,
     AuthModule,
+    SudoModule,
     IdentityModule,
     OffersModule,
     PapersModule,

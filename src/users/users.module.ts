@@ -14,6 +14,7 @@ import { CommonModule } from '../common/common.module';
 import { StudyProgramsService } from './services/study-programs.service';
 import { EnrollmentsService } from './services/enrollments.service';
 import { UserImportsService } from './services/user-imports.service';
+import { SudoModule } from '../auth/sudo.module';
 import { PapersModule } from '../papers/papers.module';
 import { CsvModule } from '../csv/csv.module';
 import { MailModule } from '../mail/mail.module';
@@ -30,6 +31,7 @@ import { DocumentGenerationModule } from '../document-generation/document-genera
     CsvModule,
     DocumentGenerationModule,
     PapersModule,
+    SudoModule,
     TypeOrmModule.forFeature([
       Domain,
       StudyProgram,

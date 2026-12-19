@@ -12,6 +12,7 @@ import { UsersService } from "../services/users.service";
 import { UserImportsService } from "../services/user-imports.service";
 import { SessionSettingsService } from "../../common/services/session-settings.service";
 import { CurrentUser } from "../../auth/decorators/current-user.decorator";
+import { SudoService } from "../../auth/sudo.service";
 import { UserTypes } from "../../auth/decorators/user-types.decorator";
 import { AllowWithoutArea } from "../../auth/decorators/allow-without-area.decorator";
 import { UserType } from "../../lib/enums/user-type.enum";
@@ -27,6 +28,7 @@ export class UsersController {
     private readonly userImportsService: UserImportsService,
     private readonly profilesService: ProfilesService,
     private readonly sessionSettingsService: SessionSettingsService,
+    private readonly sudoService: SudoService,
   ) {}
 
   @AllowWithoutArea()
@@ -117,6 +119,7 @@ export class UsersController {
     @Body() dto: SaveUserDto,
     @CurrentUser() user: RequestUser,
   ) {
+    await this.checkSudo(dto.roles, user);
     return this.usersService.create(dto, user);
   }
 
@@ -138,7 +141,8 @@ export class UsersController {
     @Body() dto: SaveUserDto,
     @CurrentUser() user: RequestUser,
   ) {
-    await this.findManagedUser(id, user);
+    const { roles } = await this.findManagedUser(id, user);
+    await this.checkSudo([...roles, ...dto.roles || []], user);
     return this.usersService.update(id, dto, user);
   }
 
@@ -149,7 +153,8 @@ export class UsersController {
     @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: RequestUser,
   ) {
-    await this.findManagedUser(id, user);
+    const { roles } = await this.findManagedUser(id, user);
+    await this.checkSudo(roles, user);
     await this.usersService.delete(id, user);
   }
 
@@ -160,6 +165,13 @@ export class UsersController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.usersService.sendActivationEmail(await this.findManagedUser(id, user));
+  }
+
+  /** Administrators and secretaries are managed in sudo mode. Secretaries cannot manage them at all. */
+  private async checkSudo(roles: UserType[] | undefined, requestUser: RequestUser) {
+    if(requestUser.type === UserType.Admin && roles?.some(role => role === UserType.Admin || role === UserType.Secretary)) {
+      await this.sudoService.check(requestUser);
+    }
   }
 
   private async findManagedUser(id: number, requestUser: RequestUser) {

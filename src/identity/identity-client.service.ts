@@ -45,8 +45,11 @@ export class IdentityClientService {
     return this.application;
   }
 
-  /** What the frontend needs to open the sign-in page. Null if signing in with FMI Identity is not available. */
-  getSignInConfig() {
+  /**
+   * What the frontend needs to open the sign-in page. Null if signing in with FMI Identity is not available.
+   * If `maxAge` is given, the password is asked again if it was entered more than that many seconds ago.
+   */
+  getSignInConfig(maxAge?: number) {
     if(!this.application) {
       return null;
     }
@@ -55,16 +58,22 @@ export class IdentityClientService {
       authority: this.application.authority,
       redirectUri: this.redirectUri,
       scopes: SIGN_IN_SCOPES,
+      maxAge,
     };
   }
 
   async signInWithCode(code: string, codeVerifier?: string): Promise<IdentityUser> {
+    return (await this.exchangeCode(code, codeVerifier)).user;
+  }
+
+  /** Also returns when the user last entered their password, if FMI Identity knows it. */
+  async exchangeCode(code: string, codeVerifier?: string): Promise<{ user: IdentityUser; authTime?: Date; }> {
     this.getApplication();
     try {
       // The client caches the tokens it receives. Those of users are not needed, so it is discarded.
-      const { user } = await this.createApplication().acquireTokenByCode({ code, codeVerifier, redirectUri: this.redirectUri });
+      const { user, authTime } = await this.createApplication().acquireTokenByCode({ code, codeVerifier, redirectUri: this.redirectUri });
       if(user?.id) {
-        return user;
+        return { user, authTime };
       }
     } catch(error) {
       if(!(error instanceof FmiIdentityError)) {

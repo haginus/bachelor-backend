@@ -7,6 +7,11 @@ export default {
       refreshTokenRequired: 'Provide a refresh token.',
       noAccess: 'You do not have access to this area.',
       useIdentity: 'Your account has no password. Sign in with FMI Identity.',
+      sudoRequired: 'Confirm your identity to continue.',
+      sudoOtherUser:
+        'You confirmed your identity with another FMI Identity account. Use the account you are signed in with here.',
+      sudoNotRecent:
+        'The password was not entered recently in FMI Identity. Try again.',
       invalidActivationCode: 'The activation code is invalid or has expired.',
       accountNotFound: 'The account does not exist.',
       tooManyPasswordResets:

@@ -7,6 +7,11 @@ export default {
       refreshTokenRequired: 'Prezentați un refresh token.',
       noAccess: 'Nu aveți acces la această zonă.',
       useIdentity: 'Contul dvs. nu are parolă. Autentificați-vă cu FMI Identity.',
+      sudoRequired: 'Confirmați-vă identitatea pentru a continua.',
+      sudoOtherUser:
+        'V-ați confirmat identitatea cu alt cont FMI Identity. Folosiți contul cu care sunteți autentificat aici.',
+      sudoNotRecent:
+        'Parola nu a fost introdusă recent în FMI Identity. Încercați din nou.',
       invalidActivationCode: 'Cod de activare invalid sau expirat.',
       accountNotFound: 'Contul nu există.',
       tooManyPasswordResets:

@@ -15,6 +15,8 @@ export class RequestUser implements SessionArea {
   type: UserType | null;
   enrollmentId: number | null;
   _impersonatedBy?: number;
+  /** ID of the refresh token of the session */
+  rti: number;
 }
 
 /**
@@ -23,8 +25,6 @@ export class RequestUser implements SessionArea {
  */
 export interface JwtPayload extends RequestUser {
   tokenUse: 'access';
-  /** ID of the refresh token of the session */
-  rti: number;
 }
 
 export interface RefreshTokenPayload {

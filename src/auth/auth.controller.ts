@@ -11,6 +11,9 @@ import { AllowWithoutArea } from "./decorators/allow-without-area.decorator";
 import { HydrateUser } from "./decorators/hydrate-user.decorator";
 import { Sudo } from "./decorators/sudo.decorator";
 import { ChangePasswordWithActivationTokenDto } from "./dto/change-password-with-activation-token.dto";
+import { SudoDto } from "./dto/sudo.dto";
+import { UserTypes } from "./decorators/user-types.decorator";
+import { UserType } from "../lib/enums/user-type.enum";
 import { SignInWithIdentityDto } from "./dto/sign-in-with-identity.dto";
 import { Recaptcha } from '@nestlab/google-recaptcha';
 
@@ -100,13 +103,20 @@ export class AuthController {
     return this.authService.switch(area, user);
   }
 
+  @UserTypes([UserType.Admin])
   @Post('sudo')
-  async sudo(
-    @Body('password') password: string,
-    @CurrentUser() user: any,
+  @HttpCode(200)
+  async startSudo(
+    @Body() dto: SudoDto,
+    @CurrentUser() user: RequestUser,
   ) {
-    const success = await this.authService.validateSudoPassword(password, user);
-    return { success };
+    return this.authService.startSudo(dto, user);
+  }
+
+  @UserTypes([UserType.Admin])
+  @Get('sudo')
+  async getSudoStatus(@CurrentUser() user: RequestUser) {
+    return this.authService.getSudoStatus(user);
   }
 
   @Sudo()

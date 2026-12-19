@@ -4,12 +4,16 @@ import { SUDO_KEY } from '../decorators/sudo.decorator';
 import { Request } from 'express';
 import { RequestUser } from '../../lib/interfaces/jwt-payload.interface';
 import { UserType } from '../../lib/enums/user-type.enum';
+import { SudoService } from '../sudo.service';
 
 @Injectable()
 export class SudoGuard implements CanActivate {
-  constructor(private reflector: Reflector) {}
+  constructor(
+    private readonly reflector: Reflector,
+    private readonly sudoService: SudoService,
+  ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const requiresSudo = this.reflector.getAllAndOverride<boolean>(SUDO_KEY, [
       context.getHandler(),
       context.getClass(),
@@ -17,10 +21,11 @@ export class SudoGuard implements CanActivate {
     if (!requiresSudo) {
       return true;
     }
-    const request = context.switchToHttp().getRequest() as Request;
-    const user = request.user as RequestUser | undefined;
-    // TODO: require a recent FMI Identity sign-in. Until that is available, the password is not
-    // checked. Some sudo endpoints have no other restriction, so the role check must stay.
-    return user?.type === UserType.Admin;
+    const user = (context.switchToHttp().getRequest() as Request).user as RequestUser | undefined;
+    if (user?.type !== UserType.Admin) {
+      return false;
+    }
+    await this.sudoService.check(user);
+    return true;
   }
 }

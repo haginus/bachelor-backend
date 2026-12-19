@@ -24,6 +24,10 @@ export class RefreshToken {
   @Column({ nullable: true })
   revokedAt!: Date;
 
+  /** Until when the session is in sudo mode */
+  @Column({ type: 'datetime', nullable: true })
+  sudoExpiresAt!: Date | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 

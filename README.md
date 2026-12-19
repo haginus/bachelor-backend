@@ -126,7 +126,18 @@ passed get a `graduatedAt` date instead of being deleted.
 Users cannot edit their own personal details. `POST /papers/:id/generate-documents` creates the
 registration documents from them and reports the ones that are missing.
 
-The sudo password is currently **not checked**: sudo endpoints accept any administrator.
+### Sudo mode
+
+Endpoints marked with `@Sudo()` need a recent confirmation from the administrator, and answer with
+`403 SUDO_REQUIRED` without one. Adding, editing and deleting administrators and secretaries needs it too.
+
+Administrators linked to FMI Identity confirm there: `max_age` makes it ask for the password if it was
+entered more than 5 minutes ago, and `POST /auth/sudo` checks the account and the time returned with
+the code. The others confirm with their password from this app. Sudo mode then lasts 15 minutes and is
+stored in the session (`refresh_token.sudoExpiresAt`), so it ends when signing out, changing the area
+or impersonating someone.
+
+This needs a version of FMI Identity that supports `max_age`, and version 0.0.7 of its SDK.
 
 ### Migrating to this model
 
