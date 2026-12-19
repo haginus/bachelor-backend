@@ -1,6 +1,6 @@
-import { Column, CreateDateColumn, Entity, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from "typeorm";
+import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from "typeorm";
 import { Offer } from "./offer.entity";
-import { Student } from "../../users/entities/user.entity";
+import { Enrollment } from "../../users/entities/enrollment.entity";
 
 @Entity()
 export class Application {
@@ -26,8 +26,12 @@ export class Application {
   @ManyToOne(() => Offer, (offer) => offer.applications, { onDelete: 'CASCADE' })
   offer: Offer;
 
-  @ManyToOne(() => Student, (student) => student.applications, { onDelete: 'CASCADE' })
-  student: Student;
+  @Column('int')
+  enrollmentId: number;
+
+  @ManyToOne(() => Enrollment, (enrollment) => enrollment.applications, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'enrollmentId' })
+  enrollment: Enrollment;
 
   @CreateDateColumn()
   createdAt: Date;

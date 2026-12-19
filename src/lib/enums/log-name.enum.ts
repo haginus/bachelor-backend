@@ -1,11 +1,7 @@
 export enum LogName {
   UserCreated = 'user.created',
   UserUpdated = 'user.updated',
-  UserDeleted = 'user.deleted',
   UserValidated = 'user.validated',
-  UserExtraDataCreated = 'userExtraData.created',
-  UserExtraDataUpdated = 'userExtraData.updated',
-  UserExtraDataDeleted = 'userExtraData.deleted',
   SubmissionCreated = 'submission.created',
   SubmissionSubmitted = 'submission.submitted',
   SubmissionUnsubmitted = 'submission.unsubmitted',

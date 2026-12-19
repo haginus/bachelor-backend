@@ -6,7 +6,7 @@ import { GradeWrittenExamDto } from "../dto/grade-written-exam.dto";
 import { SubmissionsService } from "./submissions.service";
 import { WrittenExamGradeImportDto } from "../dto/written-exam-grade-import.dto";
 import { ImportResponse } from "../../lib/interfaces/import-response.interface";
-import { User } from "../../users/entities/user.entity";
+import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { CsvParserService } from "../../csv/csv-parser.service";
 import { LoggerService } from "../../common/services/logger.service";
 import { LogName } from "../../lib/enums/log-name.enum";
@@ -30,7 +30,7 @@ export class WrittenExamGradesService {
 
   private readonly defaultRelations: FindOptionsRelations<WrittenExamGrade> = {
     submission: {
-      student: true,
+      enrollment: true,
     }
   };
 
@@ -45,9 +45,9 @@ export class WrittenExamGradesService {
     return grade;
   }
 
-  async findOneByStudentId(studentId: number): Promise<WrittenExamGrade> {
+  async findOneByEnrollment(enrollmentId: number): Promise<WrittenExamGrade> {
     const grade = await this.writtenExamGradesRepository.findOne({ 
-      where: { submission: { student: { id: studentId } } },
+      where: { submission: { enrollmentId } },
       relations: this.defaultRelations
     });
     if(!grade) {
@@ -63,13 +63,13 @@ export class WrittenExamGradesService {
     }
   }
 
-  async gradeSubmission(submissionId: number, dto: GradeWrittenExamDto, user?: User): Promise<WrittenExamGrade> {
+  async gradeSubmission(submissionId: number, dto: GradeWrittenExamDto, user?: RequestUser): Promise<WrittenExamGrade> {
     const submission = await this.submissionsService.findOne(submissionId);
     await this.checkGradingAllowed();
     if(!submission.isSubmitted) {
       throw new BadRequestException(translate('errors.writtenExam.studentNotRegistered'));
     }
-    if(!submission.student.specialization.domain.hasWrittenExam) {
+    if(!submission.enrollment.studyProgram.domain.hasWrittenExam) {
       throw new BadRequestException(translate('errors.writtenExam.notApplicable'));
     }
     const grade = await this.writtenExamGradesRepository.findOneOrFail({ where: { submissionId } }).catch(() => {
@@ -89,7 +89,7 @@ export class WrittenExamGradesService {
       const savedGrade = await manager.save(grade);
       await this.loggerService.log({
         name: LogName.WrittenExamGradeGiven,
-        userId: submission.student.id,
+        userId: submission.enrollment.userId,
         submissionId,
         meta: {
           payload: {
@@ -103,7 +103,7 @@ export class WrittenExamGradesService {
     });
   }
 
-  async import(file: Buffer, requestUser?: User): Promise<ImportResponse<WrittenExamGradeImportDto, WrittenExamGrade>> {
+  async import(file: Buffer, requestUser?: RequestUser): Promise<ImportResponse<WrittenExamGradeImportDto, WrittenExamGrade>> {
     await this.checkGradingAllowed();
     const dtos = await this.csvParserService.parse(file, WrittenExamGradeImportDto);
     const importJob = this.importJobsService.createJob<WrittenExamGradeImportDto, WrittenExamGrade>(dtos, async (dto) => {
@@ -116,7 +116,7 @@ export class WrittenExamGradesService {
     return this.csvParserService.getImportSpecification(WrittenExamGradeImportDto);
   }
 
-  async disputeGrade(submissionId: number, user: User): Promise<WrittenExamGrade> {
+  async disputeGrade(submissionId: number, user: RequestUser): Promise<WrittenExamGrade> {
     const sessionSettings = await this.sessionSettingsService.getSettings();
     if(!sessionSettings.writtenExamDate || (!sessionSettings.writtenExamDisputeEndDate && user.type === UserType.Student)) {
       throw new BadRequestException(translate('errors.writtenExam.appealsNotAccepted'));
@@ -130,7 +130,7 @@ export class WrittenExamGradesService {
       throw new BadRequestException(translate('errors.writtenExam.appealsUnavailable'));
     }
     const grade = await this.findOneBySubmissionId(submissionId);
-    if(user.type == UserType.Student && grade.submission.student.id !== user.id) {
+    if(user.type == UserType.Student && grade.submission.enrollmentId !== user.enrollmentId) {
       throw new ForbiddenException();
     }
     if(grade.initialGrade === 10) {
@@ -147,7 +147,7 @@ export class WrittenExamGradesService {
       const savedGrade = await manager.save(grade);
       await this.loggerService.log({
         name: LogName.WrittenExamGradeDisputed,
-        userId: grade.submission.student.id,
+        userId: grade.submission.enrollment.userId,
         submissionId,
       }, { user, manager });
       return savedGrade;

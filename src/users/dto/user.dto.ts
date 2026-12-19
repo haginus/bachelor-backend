@@ -22,7 +22,7 @@ export class UserDto {
   @IsOptional()
   @IsCnp()
   @TrimString()
-  CNP?: string | null;
+  cnp?: string | null;
 
   @IsEmail()
   @IsNotEmpty()

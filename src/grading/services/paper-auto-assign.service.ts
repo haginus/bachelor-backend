@@ -47,7 +47,7 @@ export class PaperAutoAssignService {
     });
     const papers = await this.dataSource.manager.find(Paper, {
       where: {
-        student: {
+        enrollment: {
           submission: { isSubmitted: true },
         },
         committeeId: IsNull(),
@@ -57,8 +57,9 @@ export class PaperAutoAssignService {
       relations: {
         topics: true,
         teacher: true,
-        student: {
-          specialization: { domain: true },
+        enrollment: {
+          user: true,
+          studyProgram: { domain: true },
           submission: true,
         }
       }
@@ -67,7 +68,7 @@ export class PaperAutoAssignService {
       const paperTopicIds = paper.topics.map(topic => topic.id);
       const compatibleCommittees = committeeWrappers.filter(wrapper => {
         const teacherInCommittee = wrapper.committee.members.some(member => member.teacher.id === paper.teacher.id);
-        const domainCompatible = wrapper.committee.domains.some(domain => domain.id === paper.student.specialization.domain.id);
+        const domainCompatible = wrapper.committee.domains.some(domain => domain.id === paper.enrollment.studyProgram.domain.id);
         const topicCompatible = paperTopicIds.some(topicId => wrapper.topicIds.has(topicId));
         return !teacherInCommittee && domainCompatible && topicCompatible;
       });

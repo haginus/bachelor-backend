@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Query, Upload
 import { DocumentsService } from "../services/documents.service";
 import { UploadDocumentDto } from "../dto/upload-document.dto";
 import { CurrentUser } from "../../auth/decorators/current-user.decorator";
-import { User } from "../../users/entities/user.entity";
+import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { SignDocumentDto } from "../dto/sign-document.dto";
 
@@ -16,7 +16,7 @@ export class DocumentsController {
   async uploadDocument(
     @Body() body: UploadDocumentDto,
     @UploadedFile() file: Express.Multer.File,
-    @CurrentUser() user: User,
+    @CurrentUser() user: RequestUser,
   ) {
     body.file = file;
     return this.documentsService.upload(body, user);
@@ -25,7 +25,7 @@ export class DocumentsController {
   @Post('sign')
   async signDocument(
     @Body() body: SignDocumentDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: RequestUser,
   ) {
     return this.documentsService.sign(body, user);
   }
@@ -34,14 +34,15 @@ export class DocumentsController {
   async getUploadHistory(
     @Query('paperId', ParseIntPipe) paperId: number,
     @Query('name') name: string,
+    @CurrentUser() user: RequestUser,
   ) {
-    return this.documentsService.findUploadHistory(paperId, name);
+    return this.documentsService.findUploadHistory(paperId, name, user);
   }
 
   @Get(':id')
   async findOne(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: User,
+    @CurrentUser() user: RequestUser,
   ) {
     return this.documentsService.findOne(id, user);
   }
@@ -49,7 +50,7 @@ export class DocumentsController {
   @Get(':id/content')
   async getDocumentContent(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: User,
+    @CurrentUser() user: RequestUser,
   ) {
     return this.documentsService.getDocumentContentStream(id, user);
   }
@@ -57,7 +58,7 @@ export class DocumentsController {
   @Delete(':id')
   async delete(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: User,
+    @CurrentUser() user: RequestUser,
   ) {
     return this.documentsService.delete(id, user);
   }

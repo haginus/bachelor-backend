@@ -8,6 +8,7 @@ import { UsersModule } from '../users/users.module';
 import { PassportModule } from '@nestjs/passport';
 import { AuthController } from './auth.controller';
 import { MailModule } from '../mail/mail.module';
+import { IdentityModule } from '../identity/identity.module';
 import { RefreshTokensService } from './refresh-tokens.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { RefreshToken } from './entities/refresh-token.entity';
@@ -16,6 +17,7 @@ import { RefreshToken } from './entities/refresh-token.entity';
   imports: [
     MailModule,
     UsersModule,
+    IdentityModule,
     PassportModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],

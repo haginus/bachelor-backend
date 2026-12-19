@@ -5,7 +5,7 @@ import { UserTypes } from "../../auth/decorators/user-types.decorator";
 import { UserType } from "../../lib/enums/user-type.enum";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { CurrentUser } from "../../auth/decorators/current-user.decorator";
-import { User } from "../../users/entities/user.entity";
+import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { Sudo } from "../../auth/decorators/sudo.decorator";
 
 @Controller('written-exam')
@@ -23,7 +23,7 @@ export class WrittenExamController {
   @SerializeOptions({ groups: ['writtenExamGradesPublic', 'writtenExamDisputedGradesPublic', 'full'] })
   async import(
     @UploadedFile() file: Express.Multer.File,
-    @CurrentUser() user: User,
+    @CurrentUser() user: RequestUser,
   ) {
     return this.writtenExamGradesService.import(file.buffer, user);
   }
@@ -41,7 +41,7 @@ export class WrittenExamController {
   async gradeSubmission(
     @Param('submissionId', ParseIntPipe) submissionId: number,
     @Body() dto: GradeWrittenExamDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: RequestUser,
   ) {
     return this.writtenExamGradesService.gradeSubmission(submissionId, dto, user);
   }
@@ -51,7 +51,7 @@ export class WrittenExamController {
   @SerializeOptions({ groups: ['writtenExamGradesPublic'] })
   async disputeGrade(
     @Param('submissionId', ParseIntPipe) submissionId: number,
-    @CurrentUser() user: User,
+    @CurrentUser() user: RequestUser,
   ) {
     return this.writtenExamGradesService.disputeGrade(submissionId, user);
   }

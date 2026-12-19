@@ -74,9 +74,9 @@ async function createAdmin() {
         firstName,
         lastName,
         email,
-        password: hashedPassword,
+        passwordHash: hashedPassword,
         validated: true,
-        type: "admin",
+        roles: ["admin"],
       });
 
       await userRepository.save(admin);

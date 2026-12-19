@@ -4,7 +4,7 @@ import { SubmissionQueryDto } from "../dto/submission-query.dto";
 import { UserTypes } from "../../auth/decorators/user-types.decorator";
 import { UserType } from "../../lib/enums/user-type.enum";
 import { CurrentUser } from "../../auth/decorators/current-user.decorator";
-import { User } from "../../users/entities/user.entity";
+import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { WrittenExamGradesSerializer } from "../../auth/interceptors/written-exam-grades-serializer.interceptor";
 import { getContentDispositionHeader } from "../../lib/utils";
 
@@ -31,8 +31,8 @@ export class SubmissionsController {
   @UserTypes(UserType.Student)
   @UseInterceptors(WrittenExamGradesSerializer)
   @Get('me')
-  findMine(@CurrentUser() user: User) {
-    return this.submissionsService.findOneByStudentId(user.id);
+  findMine(@CurrentUser() user: RequestUser) {
+    return this.submissionsService.findOneByEnrollment(user.enrollmentId!);
   }
 
   @UserTypes([UserType.Admin, UserType.Secretary])
@@ -47,7 +47,7 @@ export class SubmissionsController {
   @Post(':id/submit')
   async submit(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: any,
+    @CurrentUser() user: RequestUser,
   ) {
     return this.submissionsService.submit(id, user);
   }
@@ -56,7 +56,7 @@ export class SubmissionsController {
   @UseInterceptors(WrittenExamGradesSerializer)
   async unsubmit(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: any,
+    @CurrentUser() user: RequestUser,
   ) {
     return this.submissionsService.unsubmit(id, user);
   }

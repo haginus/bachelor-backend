@@ -2,23 +2,23 @@ import React from "react";
 import { Text, View } from "@react-pdf/renderer";
 import { globalStyles } from "../global-styles";
 import { Checkboxes } from "./checkboxes";
-import { Student } from "../../users/entities/user.entity";
+import { Enrollment } from "../../users/entities/enrollment.entity";
 
 interface FormHeaderProps {
-  student: Student;
+  enrollment: Enrollment;
   showIdentificationCode?: boolean;
   showMG?: boolean;
 }
 
-export function FormHeader({ student, showIdentificationCode, showMG }: FormHeaderProps) {
+export function FormHeader({ enrollment, showIdentificationCode, showMG }: FormHeaderProps) {
   return (
     <View style={[globalStyles.header, globalStyles.section]}>
       <View style={globalStyles.sectionColumn}>
         <Text>UNIVERSITATEA DIN BUCUREȘTI</Text>
         <Text>Facultatea de Matematică și Informatică</Text>
-        <Text>Domeniul: {student.specialization.domain.name}</Text>
-        <Text>Programul de studii: {student.specialization.name}</Text>
-        <Text>Promoția: {student.promotion}</Text>
+        <Text>Domeniul: {enrollment.studyProgram.domain.name}</Text>
+        <Text>Programul de studii: {enrollment.studyProgram.name}</Text>
+        <Text>Promoția: {enrollment.promotionYear}</Text>
       </View>
       <View
         style={[
@@ -28,7 +28,7 @@ export function FormHeader({ student, showIdentificationCode, showMG }: FormHead
       >
         <Checkboxes
           label="Forma de finanțare"
-          value={student.fundingForm}
+          value={enrollment.fundingForm || ''}
           options={[
             { label: "Buget", value: "budget" },
             { label: "Taxă", value: "tax" },
@@ -36,7 +36,7 @@ export function FormHeader({ student, showIdentificationCode, showMG }: FormHead
         />
         <Checkboxes
           label="Forma de învățământ"
-          value={student.specialization.studyForm}
+          value={enrollment.studyProgram.studyForm}
           options={[
             { label: "IF", value: "if" },
             { label: "IFR", value: "ifr" },
@@ -46,17 +46,17 @@ export function FormHeader({ student, showIdentificationCode, showMG }: FormHead
         {showIdentificationCode && (
           <Text>
             {"\n"}
-            Număr matricol: {student.identificationCode}
+            Număr matricol: {enrollment.enrollmentNumber}
             {"    "}
-            Grupa: {student.group}
+            Grupa: {enrollment.groupName}
           </Text>
         )}
         {showMG && (
           <Text>
             {"\n"}
             M.G.{" "}
-            {student.generalAverage
-              ? student.generalAverage.toFixed(2)
+            {enrollment.generalAverage
+              ? enrollment.generalAverage.toFixed(2)
               : "........."}
           </Text>
         )}

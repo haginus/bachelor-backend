@@ -31,7 +31,7 @@ import { Observable, Subscriber } from "rxjs";
 import { FileGenerationStatus } from "../../lib/interfaces/file-generation-status.interface";
 import { tmpdir } from "os";
 import { SessionSettings } from "../../common/entities/session-settings.entity";
-import { Student } from "../../users/entities/user.entity";
+import { Enrollment } from "../../users/entities/enrollment.entity";
 import { instanceToPlain } from "class-transformer";
 import { render } from "@react-email/render";
 import { StudentList } from "../templates-html/student-list";
@@ -40,7 +40,7 @@ import { Submission } from "../../grading/entities/submission.entity";
 import { RequiredDocumentDto } from "../../lib/dto/required-document.dto";
 import { DomainType } from "../../lib/enums/domain-type.enum";
 import { StudyForm } from "../../lib/enums/study-form.enum";
-import { getSubmissionGrade, getWrittenExamGrade } from "../utils";
+import { getCatalogName, getStudentDirectoryName, getSubmissionGrade, getWrittenExamGrade, hasPassed } from "../utils";
 import { translate } from '../../i18n/translate';
 
 @Injectable()
@@ -87,10 +87,9 @@ export class DocumentGenerationService {
       where: { id: paperId },
       relations: {
         teacher: { profile: false },
-        student: { 
-          profile: false,
-          extraData: true,
-          specialization: {
+        enrollment: {
+          user: { profile: false },
+          studyProgram: {
             domain: true,
           }
         },
@@ -100,7 +99,7 @@ export class DocumentGenerationService {
       throw new NotFoundException(translate('errors.papers.idNotFound', { paperId }));
     }
     return {
-      student: paper.student,
+      enrollment: paper.enrollment,
       paper,
       sessionSettings: await this.sessionSettingsService.getSettings(),
       signatureSample,
@@ -152,10 +151,9 @@ export class DocumentGenerationService {
             committeeMember: true,
           } : false,
           teacher: { profile: false },
-          student: { 
-            profile: false, 
-            extraData: true,
-            specialization: { domain: true },
+          enrollment: {
+            user: { profile: false },
+            studyProgram: { domain: true },
           },
         },
         activityDays: true,
@@ -185,7 +183,7 @@ export class DocumentGenerationService {
     }
   }
 
-  private specializationStudyFormPriority(studyForm: StudyForm): number {
+  private studyFormPriority(studyForm: StudyForm): number {
     switch(studyForm) {
       case StudyForm.IF: return 0;
       case StudyForm.IFR: return 1;
@@ -198,14 +196,14 @@ export class DocumentGenerationService {
 
   private getPaperSortCriteria() {
     return [
-      ({ student: { specialization }}: Paper) => 
+      ({ enrollment: { studyProgram }}: Paper) => 
         [
-          this.domainTypePriority(specialization.domain.type), 
-          this.specializationStudyFormPriority(specialization.studyForm),
-          specialization.name
+          this.domainTypePriority(studyProgram.domain.type), 
+          this.studyFormPriority(studyProgram.studyForm),
+          studyProgram.name
         ].toString(),
-      (paper: Paper) => paper.student.promotion,
-      (paper: Paper) => [paper.student.lastName, paper.student.extraData?.parentInitial, paper.student.firstName].filter(Boolean).join(' '),
+      (paper: Paper) => paper.enrollment.promotionYear,
+      (paper: Paper) => getCatalogName(paper.enrollment.user),
     ];
   }
 
@@ -214,7 +212,7 @@ export class DocumentGenerationService {
     sortArray(committee.papers, this.getPaperSortCriteria());
     const paperGroups = stableGroupBy(
       committee.papers,
-      (paper) => [paper.student.promotion, paper.student.specialization.id].toString()
+      (paper) => [paper.enrollment.promotionYear, paper.enrollment.studyProgram.id].toString()
     );
     const sessionSettings = await this.sessionSettingsService.getSettings();
     return {
@@ -227,8 +225,8 @@ export class DocumentGenerationService {
   private async getCommitteeFinalCatalogGenerationProps(committeeId: number): Promise<CommitteeFinalCatalogGenerationProps> {
     const committee = await this.getCommitteeForGeneration(committeeId);
     sortArray(committee.papers, this.getPaperSortCriteria());
-    const paperGroups = stableGroupBy(committee.papers, (paper) => paper.student.specialization.id);
-    const paperPromotionGroups = paperGroups.map(papers => stableGroupBy(papers, (paper) => paper.student.promotion));
+    const paperGroups = stableGroupBy(committee.papers, (paper) => paper.enrollment.studyProgram.id);
+    const paperPromotionGroups = paperGroups.map(papers => stableGroupBy(papers, (paper) => paper.enrollment.promotionYear));
     const sessionSettings = await this.sessionSettingsService.getSettings();
     return {
       committee,
@@ -267,16 +265,16 @@ export class DocumentGenerationService {
   private async getWrittenExamCatalogGenerationProps({ isAfterDisputes = false }: { isAfterDisputes: boolean }): Promise<WrittenExamCatalogGenerationProps> {
     const submissions = await this.dataSource.manager.getRepository(Submission).find({
       relations: {
-        student: {
-          extraData: true,
-          specialization: { domain: true },
+        enrollment: {
+          user: { profile: false },
+          studyProgram: { domain: true },
         },
         writtenExamGrade: true,
       },
       where: {
         isSubmitted: true,
-        student: {
-          specialization: {
+        enrollment: {
+          studyProgram: {
             domain: { hasWrittenExam: true },
           }
         },
@@ -287,14 +285,14 @@ export class DocumentGenerationService {
     });
     const sessionSettings = await this.sessionSettingsService.getSettings();
     sortArray(submissions, [
-      ({ student: { specialization } }) => [specialization.domain.type, specialization.name, specialization.studyForm].toString(),
-      (submission) => submission.student.promotion,
-      (submission) => [submission.student.lastName, submission.student.extraData?.parentInitial, submission.student.firstName].filter(Boolean).join(' '),
+      ({ enrollment: { studyProgram } }) => [studyProgram.domain.type, studyProgram.name, studyProgram.studyForm].toString(),
+      (submission) => submission.enrollment.promotionYear,
+      (submission) => getCatalogName(submission.enrollment.user),
     ]);
-    const submissionGroups = stableGroupBy(submissions, (submission) => submission.student.specialization.id);
+    const submissionGroups = stableGroupBy(submissions, (submission) => submission.enrollment.studyProgram.id);
     const submissionPromotionGroups = submissionGroups.map(submissions => stableGroupBy(
       submissions,
-      submission => submission.student.promotion,
+      submission => submission.enrollment.promotionYear,
     ));
     return {
       isAfterDisputes,
@@ -325,10 +323,9 @@ export class DocumentGenerationService {
     let papers = await this.dataSource.manager.getRepository(Paper).find({
       relations: {
         grades: true,
-        student: {
-          profile: false,
-          extraData: true,
-          specialization: { 
+        enrollment: {
+          user: { profile: false },
+          studyProgram: { 
             domain: true,
             secretary: true,
           },
@@ -339,7 +336,7 @@ export class DocumentGenerationService {
       },
       where: {
         isValid: true,
-        student: {
+        enrollment: {
           submission: {
             isSubmitted: true,
           }
@@ -347,18 +344,11 @@ export class DocumentGenerationService {
       }
     });
     if(mode === 'centralizing') {
-      papers = papers.filter(paper => {
-        if(!paper.student.specialization.domain.hasWrittenExam) {
-          return paper.gradeAverage && paper.gradeAverage >= 6;
-        }
-        const writtenExamGrade = paper.student.submission.writtenExamGrade?.finalGrade || 0;
-        const grades = [writtenExamGrade, paper.gradeAverage || 0];
-        return grades.every(grade => grade >= 5) && grades.reduce((a, b) => a + b, 0) / grades.length >= 6;
-      });
+      papers = papers.filter(paper => hasPassed(paper));
     }
     sortArray(papers, this.getPaperSortCriteria());
-    const paperGroups = stableGroupBy(papers, (paper) => paper.student.specialization.id);
-    const paperPromotionGroups = paperGroups.map(papers => stableGroupBy(papers, (paper) => paper.student.promotion));
+    const paperGroups = stableGroupBy(papers, (paper) => paper.enrollment.studyProgram.id);
+    const paperPromotionGroups = paperGroups.map(papers => stableGroupBy(papers, (paper) => paper.enrollment.promotionYear));
     const sessionSettings = await this.sessionSettingsService.getSettings();
     return {
       mode,
@@ -414,21 +404,21 @@ export class DocumentGenerationService {
       { name: 'Media finală', filterButton: true },
     ];
     const rows = papers.map((paper, index) => {
-      const student = paper.student;
-      const domain = student.specialization.domain;
-      const specialization = student.specialization;
+      const { enrollment } = paper;
+      const { user, studyProgram } = enrollment;
+      const { domain } = studyProgram;
       return [
         index + 1,
-        filterFalsy([paper.student.lastName, paper.student.extraData?.parentInitial, paper.student.firstName]).join(' '),
+        getCatalogName(user),
         `${domain.name} - ${DOMAIN_TYPES[domain.type]}`,
-        `${specialization.name} - ${STUDY_FORMS[specialization.studyForm]}`,
-        student.promotion,
-        student.matriculationYear,
-        student.identificationCode,
+        `${studyProgram.name} - ${STUDY_FORMS[studyProgram.studyForm]}`,
+        enrollment.promotionYear,
+        enrollment.enrollmentYear,
+        enrollment.enrollmentNumber,
         ...(
           domain.hasWrittenExam 
             ? [
-              getWrittenExamGrade(paper.student.submission)?.toFixed(2) || 'ABSENT',
+              getWrittenExamGrade(paper.enrollment.submission)?.toFixed(2) || 'ABSENT',
               paper.gradeAverage?.toFixed(2) || 'ABSENT'
             ]
             : [paper.gradeAverage?.toFixed(2) || 'ABSENT', '-']
@@ -514,8 +504,7 @@ export class DocumentGenerationService {
         ],
         rows: this._tableRows(
           committee.papers.map(paper => {
-            const student = paper.student;
-            const domain = student.specialization.domain;
+            const { user, studyProgram: { domain } } = paper.enrollment;
             return [
               paper.scheduledGrading?.toLocaleString('ro-RO', {
                 timeZone: 'Europe/Bucharest',
@@ -525,11 +514,11 @@ export class DocumentGenerationService {
                 month: '2-digit',
                 year: 'numeric',
               }) || '',
-              student.fullName,
+              user.fullName,
               paper.teacher.fullName,
               paper.title,
               `${domain.name} - ${DOMAIN_TYPES[domain.type]}`,
-              student.email,
+              user.email,
             ];
           })
         ),
@@ -605,7 +594,7 @@ export class DocumentGenerationService {
       where.teacher = { id: teacherId };
     }
     if(onlySubmitted) {
-      where.student = {
+      where.enrollment = {
         submission: {
           isSubmitted: true,
         }
@@ -613,10 +602,9 @@ export class DocumentGenerationService {
     }
     const papers = await this.dataSource.manager.getRepository(Paper).find({
       relations: {
-        student: {
-          specialization: { domain: true },
-          extraData: true,
-          profile: false,
+        enrollment: {
+          user: { profile: false },
+          studyProgram: { domain: true },
           submission: true,
         },
         teacher: { profile: false },
@@ -625,12 +613,12 @@ export class DocumentGenerationService {
       where,
     });
     sortArray(papers, [
-      paper => paper.student.specialization.domain.name,
-      paper => paper.student.specialization.name,
+      paper => paper.enrollment.studyProgram.domain.name,
+      paper => paper.enrollment.studyProgram.name,
       paper => paper.type,
-      paper => paper.student.lastName,
-      paper => paper.student.extraData?.parentInitial || '',
-      paper => paper.student.firstName,
+      paper => paper.enrollment.user.lastName,
+      paper => paper.enrollment.user.parentInitial || '',
+      paper => paper.enrollment.user.firstName,
     ]);
     const columns = filterFalsy<ExcelJS.TableColumnProperties>([
       { name: 'ID lucrare', filterButton: true },
@@ -652,27 +640,27 @@ export class DocumentGenerationService {
       { name: 'Lucrare înscrisă', filterButton: true },
     ]);
     const rows = papers.map(paper => {
-      const student = paper.student;
-      const domain = student.specialization.domain;
-      const specialization = student.specialization;
+      const { enrollment } = paper;
+      const { user, studyProgram } = enrollment;
+      const { domain } = studyProgram;
       return filterFalsy<string | number>([
         paper.id,
-        student.fullName,
-        student.extraData?.parentInitial || '',
+        user.fullName,
+        user.parentInitial || '',
         paper.teacher.fullName,
         paper.title,
         PAPER_TYPES[paper.type],
-        `${specialization.name} - ${STUDY_FORMS[specialization.studyForm]}`,
+        `${studyProgram.name} - ${STUDY_FORMS[studyProgram.studyForm]}`,
         `${domain.name} - ${DOMAIN_TYPES[domain.type]}`,
         paper.committee?.name || 'N/A',
-        student.email,
-        fullStudent && student.matriculationYear,
-        fullStudent && student.identificationCode,
-        fullStudent && (student.CNP || ''),
-        student.promotion,
+        user.email,
+        fullStudent && enrollment.enrollmentYear,
+        fullStudent && enrollment.enrollmentNumber,
+        fullStudent && (user.cnp || ''),
+        enrollment.promotionYear,
         paper.isValid === null ? 'N/A' : (paper.isValid ? 'Validată' : 'Invalidată'),
-        fullStudent && (student.generalAverage?.toFixed(2) || 'N/A'),
-        paper.student.submission?.isSubmitted ? 'Da' : 'Nu',
+        fullStudent && (enrollment.generalAverage?.toFixed(2) || 'N/A'),
+        paper.enrollment.submission?.isSubmitted ? 'Da' : 'Nu',
       ]);
     });
     const workbook = new ExcelJS.Workbook();
@@ -711,7 +699,8 @@ export class DocumentGenerationService {
     const { documentNames, groupStrategy = 'paper' } = options || {};
     const qb = this.dataSource.manager.getRepository(Paper).createQueryBuilder('paper')
       .whereInIds(paperIds)
-      .leftJoinAndSelect('paper.student', 'student');
+      .leftJoinAndSelect('paper.enrollment', 'enrollment')
+      .leftJoinAndSelect('enrollment.user', 'user');
     if(documentNames && documentNames.length > 0) {
       qb.leftJoinAndSelect('paper.documents', 'document', 'document.name IN (:...documentNames)', { documentNames });
     } else {
@@ -723,7 +712,7 @@ export class DocumentGenerationService {
     }
     const archive = archiver('zip', this.archiverOptions);
     const getDirectoryName = (paper: Paper, document: Document, requiredDocumentsIndex: Record<string, RequiredDocumentDto>) => {
-      const studentName = `${paper.student.lastName} ${paper.student.firstName}`;
+      const studentName = `${paper.enrollment.user.lastName} ${paper.enrollment.user.firstName}`;
       const requiredDoc = requiredDocumentsIndex[document.name];
       if(groupStrategy === 'paper') {
         return `${studentName}, ${paper.title}`;
@@ -734,7 +723,7 @@ export class DocumentGenerationService {
       }
     }
     const getFileName = (paper: Paper, document: Document, requiredDocumentsIndex: Record<string, RequiredDocumentDto>) => {
-      const studentName = `${paper.student.lastName} ${paper.student.firstName}`;
+      const studentName = `${paper.enrollment.user.lastName} ${paper.enrollment.user.firstName}`;
       const requiredDoc = requiredDocumentsIndex[document.name];
       const extension = mimeTypeExtensions[document.mimeType];
       if(groupStrategy === 'paper') {
@@ -815,11 +804,10 @@ export class DocumentGenerationService {
         await appendAndBump(() => this._generateCommitteeFinalCatalogPdf(finalCatalogProps), { name: `Catalog final.pdf`, prefix }, 'committee_files_per_committee', 0.25 / committeeCount);
       }
 
-      const students = await this.dataSource.manager.getRepository(Student).find({
+      const enrollments = await this.dataSource.manager.getRepository(Enrollment).find({
         relations: {
-          specialization: { domain: true },
-          extraData: true,
-          profile: false,
+          user: { profile: false },
+          studyProgram: { domain: true },
           paper: {
             teacher: { profile: false },
             documents: true,
@@ -835,20 +823,20 @@ export class DocumentGenerationService {
           paper: { committeeId: Not(IsNull()) },
         }
       });
-      sortArray(students, [
-        student => student.specialization.domain.name,
-        student => student.specialization.name,
-        student => student.group,
-        student => student.lastName,
-        student => student.extraData?.parentInitial || '',
-        student => student.firstName,
+      sortArray(enrollments, [
+        enrollment => enrollment.studyProgram.domain.name,
+        enrollment => enrollment.studyProgram.name,
+        enrollment => enrollment.groupName,
+        enrollment => enrollment.user.lastName,
+        enrollment => enrollment.user.parentInitial || '',
+        enrollment => enrollment.user.firstName,
       ]);
-      const studentsByDomain = stableGroupBy(students, student => student.specialization.domain.id);
+      const enrollmentsByDomain = stableGroupBy(enrollments, enrollment => enrollment.studyProgram.domain.id);
       progressTracker.setProgress('student_list', 0.5);
-      const domainCount = studentsByDomain.length;
-      for(const students of studentsByDomain) {
-        const domain = students[0].specialization.domain;
-        const studentList = await render(<StudentList domain={domain} students={students} />);
+      const domainCount = enrollmentsByDomain.length;
+      for(const enrollments of enrollmentsByDomain) {
+        const domain = enrollments[0].studyProgram.domain;
+        const studentList = await render(<StudentList domain={domain} enrollments={enrollments} />);
         const directoryName = `Studenți/${domain.name}_${DOMAIN_TYPES[domain.type]}`;
         archive.append(studentList, { name: `Listă studenți.html`, prefix: directoryName });
         progressTracker.bumpProgress('student_list', 0.5 / domainCount);
@@ -856,17 +844,17 @@ export class DocumentGenerationService {
       progressTracker.setProgress('student_list', 1);
       
       // Student documents
-      const studentCount = students.length;
+      const studentCount = enrollments.length;
       for(let i = 0; i < studentCount; i++) {
-        const student = students[i];
-        const requiredDocumentsIndex = indexArray(student.paper.requiredDocuments, doc => doc.name);
-        const domain = student.specialization.domain;
-        const directoryName = `Studenți/${domain.name}_${DOMAIN_TYPES[domain.type]}/${student.group}_${student.fullName}`;
+        const enrollment = enrollments[i];
+        const requiredDocumentsIndex = indexArray(enrollment.paper.requiredDocuments, doc => doc.name);
+        const domain = enrollment.studyProgram.domain;
+        const directoryName = `Studenți/${domain.name}_${DOMAIN_TYPES[domain.type]}/${getStudentDirectoryName(enrollment)}`;
 
-        const jsonContent = JSON.stringify(instanceToPlain(student, { groups: ['full'] }), null, 2);
+        const jsonContent = JSON.stringify(instanceToPlain(enrollment, { groups: ['full'] }), null, 2);
         archive.append(jsonContent, { prefix: directoryName, name: `Date.json` });
 
-        const lastDocuments = student.paper.documents.reduce((acc, doc) => {
+        const lastDocuments = enrollment.paper.documents.reduce((acc, doc) => {
         acc[doc.name] = !acc[doc.name] || acc[doc.name].id < doc.id ? doc : acc[doc.name];
           return acc;
         }, {} as Record<string, Document>);
@@ -875,7 +863,7 @@ export class DocumentGenerationService {
           const requiredDoc = requiredDocumentsIndex[document.name];
           const extension = mimeTypeExtensions[document.mimeType];
           const buffer = createReadStream(getDocumentStoragePath(`${document.id}.${extension}`));
-          archive.append(buffer, { prefix: directoryName, name: `${requiredDoc.title.ro} - ${student.fullName}.${extension}` });
+          archive.append(buffer, { prefix: directoryName, name: `${requiredDoc.title.ro} - ${enrollment.user.fullName}.${extension}` });
         });
 
         progressTracker.setProgress('student_documents', (i + 1) / studentCount);

@@ -2,12 +2,15 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { InjectRepository } from "@nestjs/typeorm";
 import { SignUpRequest } from "../entities/sign-up-request.entity";
 import { FindOptionsRelations, Repository } from "typeorm";
-import { SpecializationsService } from "./specializations.service";
+import { isUndefined, omitBy } from "lodash";
+import { StudyProgramsService } from "./study-programs.service";
 import { SignUpRequestDto } from "../dto/sign-up-request.dto";
-import { Student, User } from "../entities/user.entity";
+import { User } from "../entities/user.entity";
 import { MailService } from "../../mail/mail.service";
 import { SignUpRequestPartialDto } from "../dto/sign-up-request-partial.dto";
-import { StudentsService } from "./students.service";
+import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
+import { CreateUserDto } from "../dto/create-user.dto";
+import { UsersService } from "./users.service";
 import { translate } from '../../i18n/translate';
 
 @Injectable()
@@ -15,9 +18,8 @@ export class SignUpRequestsService {
   
   constructor(
     @InjectRepository(SignUpRequest) private readonly signUpRequestsRepository: Repository<SignUpRequest>,
-    @InjectRepository(User) private readonly usersRepository: Repository<User>,
-    private readonly specializationsService: SpecializationsService,
-    private readonly studentsService: StudentsService,
+    private readonly usersService: UsersService,
+    private readonly studyProgramsService: StudyProgramsService,
     private readonly mailService: MailService,
   ) {}
 
@@ -45,7 +47,7 @@ export class SignUpRequestsService {
 
   private async checkEmail(email: string): Promise<void> {
     const entity = (
-      (await this.usersRepository.findOneBy({ email })) || 
+      (await this.usersService.findOneByEmailNullable(email)) || 
       (await this.signUpRequestsRepository.findOneBy({ email }))
     );
     if(entity) {
@@ -55,7 +57,7 @@ export class SignUpRequestsService {
 
   async create(dto: SignUpRequestDto): Promise<SignUpRequest> {
     await this.checkEmail(dto.email);
-    const specialization = await this.specializationsService.findOne(dto.specializationId);
+    const specialization = await this.studyProgramsService.findOne(dto.specializationId);
     const signUpRequest = this.signUpRequestsRepository.create({
       ...dto,
       specialization,
@@ -65,22 +67,31 @@ export class SignUpRequestsService {
     return savedRequest;
   }
 
-  async accept(id: number, additionalChanges?: SignUpRequestPartialDto): Promise<Student> {
+  async accept(id: number, additionalChanges?: SignUpRequestPartialDto, requestUser?: RequestUser): Promise<User> {
     const signUpRequest = await this.findOne(id);
     const specializationId = additionalChanges?.specializationId || signUpRequest.specialization?.id;
     if(!specializationId) {
       throw new BadRequestException(translate('errors.signUpRequests.specializationRequired'));
     }
-    const studentDto = {
-      ...signUpRequest,
-      ...additionalChanges,
-      specializationId,
-      generalAverage: additionalChanges?.generalAverage ?? null,
-      id: undefined,
-    }
-    const student = await this.studentsService.create(studentDto);
+    const request = { ...signUpRequest, ...omitBy(additionalChanges, isUndefined) };
+    const userDto: CreateUserDto = {
+      firstName: request.firstName,
+      lastName: request.lastName,
+      cnp: request.CNP,
+      email: request.email,
+      enrollment: {
+        studyProgramId: specializationId,
+        groupName: request.group,
+        promotionYear: Number(request.promotion),
+        enrollmentNumber: request.identificationCode,
+        enrollmentYear: Number(request.matriculationYear),
+        fundingForm: request.fundingForm,
+        generalAverage: additionalChanges?.generalAverage ?? null,
+      },
+    };
+    const user = await this.usersService.create(userDto, requestUser);
     await this.signUpRequestsRepository.remove(signUpRequest);
-    return student;
+    return user;
   }
 
   async reject(id: number): Promise<void> {

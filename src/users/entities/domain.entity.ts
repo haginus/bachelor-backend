@@ -1,13 +1,17 @@
 import { DomainType } from "../../lib/enums/domain-type.enum";
 import { PaperType } from "../../lib/enums/paper-type.enum";
 import { Column, Entity, OneToMany, PrimaryGeneratedColumn, VirtualColumn } from "typeorm";
-import { Specialization } from "./specialization.entity";
+import { StudyProgram } from "./study-program.entity";
 import { Offer } from "../../offers/entities/offer.entity";
 
-@Entity()
+@Entity('domains')
 export class Domain {
   @PrimaryGeneratedColumn()
   id: number;
+
+  /** ID of the matching FMI Identity domain. Null until the domain is linked. */
+  @Column({ type: 'varchar', length: 36, nullable: true, unique: true })
+  identityId: string | null;
 
   @Column()
   name: string;
@@ -15,23 +19,26 @@ export class Domain {
   @Column({ type: "enum", enum: DomainType })
   type: DomainType;
 
-  @Column({ type: "enum", enum: PaperType })
-  paperType: PaperType;
+  /** Not available in FMI Identity, so it is missing until an administrator sets it. */
+  @Column({ type: "enum", enum: PaperType, nullable: true })
+  paperType: PaperType | null;
 
   @Column()
   hasWrittenExam: boolean;
 
-  @OneToMany(() => Specialization, (specialization) => specialization.domain, { cascade: true })
-  specializations: Specialization[];
+  @OneToMany(() => StudyProgram, (studyProgram) => studyProgram.domain, { cascade: true })
+  studyPrograms: StudyProgram[];
 
   @OneToMany(() => Offer, (offer) => offer.domain)
   offers: Offer[];
 
+  /** Students that have not graduated yet */
   @VirtualColumn({
     query: (alias) => `
-      SELECT COUNT(student.id)
-      FROM user student, specialization
-      WHERE student.specializationId = specialization.id AND specialization.domainId = ${alias}.id
+      SELECT COUNT(enrollment.id)
+      FROM enrollments enrollment
+      INNER JOIN study_programs studyProgram ON studyProgram.id = enrollment.studyProgramId
+      WHERE studyProgram.domainId = ${alias}.id AND enrollment.deletedAt IS NULL AND enrollment.graduatedAt IS NULL
     `,
     select: false,
   })

@@ -24,7 +24,7 @@ export class Committee {
   finalGrades: boolean;
 
   @ManyToMany(() => Domain, { cascade: true })
-  @JoinTable({ name: 'committee_domains' })
+  @JoinTable({ name: 'committee_domains', inverseJoinColumn: { name: 'domainId' } })
   domains: Domain[];
 
   @OneToMany(() => CommitteeMember, member => member.committee, { cascade: true })

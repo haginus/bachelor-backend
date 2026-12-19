@@ -85,10 +85,10 @@ export function CommitteeStudentAssignation({ committees, sessionSettings }: Com
                 {committee.papers.sort(sortFn).map((paper, index) => (
                   <Row key={index} width={rowWidth} borderBottom style={{ marginTop: -1 }}>
                     <Cell width={numberingColumnWidth} value={(index + 1).toString()} borderLeft />
-                    <Cell width={leftSpace / 2} value={getName(paper.student).split('-').join(' ')} />
+                    <Cell width={leftSpace / 2} value={getName(paper.enrollment.user).split('-').join(' ')} />
                     <Cell width={leftSpace / 2} value={getName(paper.teacher)} />
                     <Cell width={paperTitleColumnWidth} value={paper.title} />
-                    <Cell width={domainColumnWidth} value={paper.student.specialization.domain.name} />
+                    <Cell width={domainColumnWidth} value={paper.enrollment.studyProgram.domain.name} />
                     <Cell 
                       width={scheduledGradingWidth} 
                       value={paper.scheduledGrading?.toLocaleDateString('ro-RO', {

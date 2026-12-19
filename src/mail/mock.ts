@@ -6,7 +6,7 @@ export const mockUser: User = {
   firstName: "John",
   lastName: "Doe",
   email: "john.doe@example.com",
-  type: "admin",
+  roles: ["admin"],
 } satisfies Partial<User> as any;
 
 export const mailContexts = {

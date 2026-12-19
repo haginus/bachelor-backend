@@ -4,12 +4,18 @@ import { Public } from "./decorators/public.decorator";
 import { LocalAuthGuard } from "./guards/local-auth.guard";
 import { CurrentUser } from "./decorators/current-user.decorator";
 import { User } from "../users/entities/user.entity";
+import { RequestUser } from "../lib/interfaces/jwt-payload.interface";
+import { SessionAreaDto } from "./dto/session-area.dto";
+import { ImpersonateDto } from "./dto/impersonate.dto";
+import { AllowWithoutArea } from "./decorators/allow-without-area.decorator";
 import { HydrateUser } from "./decorators/hydrate-user.decorator";
 import { Sudo } from "./decorators/sudo.decorator";
 import { ChangePasswordWithActivationTokenDto } from "./dto/change-password-with-activation-token.dto";
+import { SignInWithIdentityDto } from "./dto/sign-in-with-identity.dto";
 import { Recaptcha } from '@nestlab/google-recaptcha';
 
 @Controller('auth')
+@AllowWithoutArea()
 export class AuthController {
 
   constructor(
@@ -61,6 +67,18 @@ export class AuthController {
     return this.authService.signIn(req.localUser);
   }
 
+  @Public()
+  @Get('sign-in/fmi-identity')
+  getIdentitySignInConfig() {
+    return { config: this.authService.getIdentitySignInConfig() };
+  }
+
+  @Public()
+  @Post('sign-in/fmi-identity')
+  async signInWithIdentity(@Body() dto: SignInWithIdentityDto) {
+    return this.authService.signInWithIdentity(dto);
+  }
+
   @Get("user")
   @HydrateUser()
   @SerializeOptions({ groups: ['full'] })
@@ -68,18 +86,18 @@ export class AuthController {
     return user;
   }
 
-  @Get("alternative-identities")
+  @Get("areas")
   @SerializeOptions({ groups: ['full'] })
-  async alternativeIdentities(@CurrentUser() user: User) {
-    return this.authService.findAlternativeIdentities(user.id, user.email);
+  async areas(@CurrentUser() user: RequestUser) {
+    return this.authService.findAreas(user.id);
   }
 
-  @Post('switch/:userId')
+  @Post('switch')
   async switch(
-    @Param('userId', ParseIntPipe) userId: number,
+    @Body() area: SessionAreaDto,
     @CurrentUser() user: any,
   ) {
-    return this.authService.switch(userId, user);
+    return this.authService.switch(area, user);
   }
 
   @Post('sudo')
@@ -95,9 +113,10 @@ export class AuthController {
   @Post('impersonate/:userId')
   async impersonate(
     @Param('userId', ParseIntPipe) userId: number,
+    @Body() { type, enrollmentId = null }: ImpersonateDto,
     @CurrentUser() user: any,
   ) {
-    return this.authService.impersonate(userId, user);
+    return this.authService.impersonate(userId, user, type ? { type, enrollmentId } : undefined);
   }
 
   @Post('release')

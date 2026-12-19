@@ -1,6 +1,4 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
-import { Paper } from "../papers/entities/paper.entity";
-import { Submission } from "../grading/entities/submission.entity";
 
 export class StudentToSubmission1771365573206 implements MigrationInterface {
   name = 'StudentToSubmission1771365573206'
@@ -15,15 +13,15 @@ export class StudentToSubmission1771365573206 implements MigrationInterface {
     await queryRunner.query(`ALTER TABLE \`submission\` CHANGE \`submittedAt\` \`submittedAt\` datetime NULL`);
     await queryRunner.query(`CREATE UNIQUE INDEX \`REL_a174d175dc504dce8df5c21701\` ON \`submission\` (\`studentId\`)`);
     await queryRunner.query(`ALTER TABLE \`submission\` ADD CONSTRAINT \`FK_a174d175dc504dce8df5c217014\` FOREIGN KEY (\`studentId\`) REFERENCES \`user\`(\`id\`) ON DELETE CASCADE ON UPDATE NO ACTION`);
-    await queryRunner.manager.deleteAll(Submission);
-    const existingPapers = await queryRunner.manager.find(Paper, { relations: { student: true } });
-    for (const paper of existingPapers) {
-      const submission = queryRunner.manager.create(Submission, {
-        isSubmitted: false,
-        student: paper.student,
-      });
-      await queryRunner.manager.save(submission);
-    }
+    // Plain SQL: the live entities no longer match the schema at this point in the history.
+    await queryRunner.query(`DELETE FROM \`submission\``);
+    await queryRunner.query(`
+      INSERT INTO \`submission\` (\`isSubmitted\`, \`studentId\`)
+      SELECT 0, paper.studentId
+      FROM \`paper\` paper
+      INNER JOIN \`user\` student ON student.id = paper.studentId AND student.deletedAt IS NULL
+      WHERE paper.deletedAt IS NULL
+    `);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {

@@ -1,7 +1,7 @@
 import { CommitteeMemberRole } from "../../lib/enums/committee-member-role.enum";
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryColumn } from "typeorm";
 import { Committee } from "./committee.entity";
-import { Teacher } from "../../users/entities/user.entity";
+import { User } from "../../users/entities/user.entity";
 import { PaperGrade } from "./paper-grade.entity";
 
 @Entity()
@@ -19,9 +19,9 @@ export class CommitteeMember {
   @ManyToOne(() => Committee, committee => committee.members, { onDelete: 'CASCADE', orphanedRowAction: 'delete' })
   committee: Committee;
 
-  @ManyToOne(() => Teacher, teacher => teacher.committeeMemberships)
+  @ManyToOne(() => User, teacher => teacher.committeeMemberships)
   @JoinColumn({ name: 'teacherId' })
-  teacher: Teacher;
+  teacher: User;
 
   @OneToMany(() => PaperGrade, paperGrade => paperGrade.committeeMember)
   paperGrades: PaperGrade[];

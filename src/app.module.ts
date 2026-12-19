@@ -25,6 +25,7 @@ import { FeedbackModule } from './feedback/feedback.module';
 import { SentryModule } from '@sentry/nestjs/setup';
 import { SentryUserInterceptor } from './auth/interceptors/sentry-user.interceptor';
 import { databaseConfig } from './database.config';
+import { IdentityModule } from './identity/identity.module';
 import { AppI18nModule } from './i18n/app-i18n.module';
 
 @Module({
@@ -63,6 +64,7 @@ import { AppI18nModule } from './i18n/app-i18n.module';
     FeedbackModule,
     UsersModule,
     AuthModule,
+    IdentityModule,
     OffersModule,
     PapersModule,
     GradingModule,

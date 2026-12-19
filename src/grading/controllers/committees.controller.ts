@@ -4,7 +4,7 @@ import { UserTypes } from "../../auth/decorators/user-types.decorator";
 import { UserType } from "../../lib/enums/user-type.enum";
 import { CommitteeDto } from "../dto/committee.dto";
 import { CurrentUser } from "../../auth/decorators/current-user.decorator";
-import { User } from "../../users/entities/user.entity";
+import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { GradePaperDto } from "../dto/grade-paper.dto";
 import { PaperInterceptor } from "../../auth/interceptors/paper-serializer.interceptor";
 import { SchedulePapersDto } from "../dto/schedule-papers.dto";
@@ -27,7 +27,7 @@ export class CommitteesController {
   @Get('me')
   @UserTypes([UserType.Teacher])
   async findMine(
-    @CurrentUser() user: User,
+    @CurrentUser() user: RequestUser,
   ) {
     return this.committeesService.findByTeacher(user.id);
   }
@@ -37,7 +37,7 @@ export class CommitteesController {
   @UseInterceptors(PaperInterceptor({ extractor: (committee) => committee.papers }))
   async findOne(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: User,
+    @CurrentUser() user: RequestUser,
   ) {
     return this.committeesService.findOne(id, user);
   }
@@ -60,7 +60,7 @@ export class CommitteesController {
   async markGradesFinal(
     @Param('id', ParseIntPipe) id: number,
     @Body('finalGrades', new ParseBoolPipe({ optional: true })) finalGrades: boolean = true,
-    @CurrentUser() user: User,
+    @CurrentUser() user: RequestUser,
   ) {
     return this.committeesService.markGradesFinal(id, finalGrades, user);
   }
@@ -74,7 +74,7 @@ export class CommitteesController {
   async setPapers(
     @Param('id', ParseIntPipe) id: number,
     @Body('paperIds', new ParseArrayPipe({ items: Number })) paperIds: number[],
-    @CurrentUser() user: User,
+    @CurrentUser() user: RequestUser,
   ) {
     return this.committeesService.setPapers(id, paperIds, user);
   }
@@ -84,7 +84,7 @@ export class CommitteesController {
   async schedulePapers(
     @Param('committeeId', ParseIntPipe) committeeId: number,
     @Body() dto: SchedulePapersDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: RequestUser,
   ) {
     dto.committeeId = committeeId;
     return this.committeesService.schedulePapers(dto, user);
@@ -95,7 +95,7 @@ export class CommitteesController {
   async gradePaper(
     @Param('committeeId', ParseIntPipe) committeeId: number,
     @Body() dto: GradePaperDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: RequestUser,
   ) {
     dto.committeeId = committeeId;
     return this.committeesService.gradePaper(dto, user);

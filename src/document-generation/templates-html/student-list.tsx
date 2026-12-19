@@ -1,13 +1,14 @@
 import React from 'react';
+import { getStudentDirectoryName } from '../utils';
 import { Domain } from '../../users/entities/domain.entity';
-import { Student } from '../../users/entities/user.entity';
+import { Enrollment } from '../../users/entities/enrollment.entity';
 
 interface StudentListProps {
   domain: Domain;
-  students: Student[];
+  enrollments: Enrollment[];
 }
 
-export function StudentList({ domain, students }: StudentListProps) {
+export function StudentList({ domain, enrollments }: StudentListProps) {
   return (
     <html>
       <head>
@@ -29,19 +30,19 @@ export function StudentList({ domain, students }: StudentListProps) {
             <th style={styles.tableBorder}>Notă lucrare</th>
             <th style={styles.tableBorder}>Documente</th>
           </tr>
-          {students.map((student, i) => {
-            let dataLink = `${student.group}_${student.fullName}`;
+          {enrollments.map((enrollment, i) => {
+            let dataLink = getStudentDirectoryName(enrollment);
             return (
-              <tr key={student.id} style={styles.tableBorder}>
+              <tr key={enrollment.id} style={styles.tableBorder}>
                 <td style={styles.tableCell}>{i + 1}.</td>
-                <td style={styles.tableCell}>{student.lastName}</td>
-                <td style={styles.tableCell}>{student.firstName}</td>
-                <td style={styles.tableCell}>{student.specialization.name}</td>
-                <td style={styles.tableCell}>{student.group}</td>
-                <td style={styles.tableCell}>{student.paper?.title}</td>
-                <td style={styles.tableCell}>{student.paper?.teacher?.fullName}</td>
-                <td style={styles.tableCell}>{student.paper?.committee?.name}</td>
-                <td style={styles.tableCell}>{student.paper?.gradeAverage}</td>
+                <td style={styles.tableCell}>{enrollment.user.lastName}</td>
+                <td style={styles.tableCell}>{enrollment.user.firstName}</td>
+                <td style={styles.tableCell}>{enrollment.studyProgram.name}</td>
+                <td style={styles.tableCell}>{enrollment.groupName}</td>
+                <td style={styles.tableCell}>{enrollment.paper?.title}</td>
+                <td style={styles.tableCell}>{enrollment.paper?.teacher?.fullName}</td>
+                <td style={styles.tableCell}>{enrollment.paper?.committee?.name}</td>
+                <td style={styles.tableCell}>{enrollment.paper?.gradeAverage}</td>
                 <td style={styles.tableCell}>
                   <a href={dataLink} target="_blank">
                     Vezi documentele

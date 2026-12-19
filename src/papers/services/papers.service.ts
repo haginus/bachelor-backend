@@ -1,11 +1,16 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, NotImplementedException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Paper } from "../entities/paper.entity";
-import { FindOptionsRelations, Repository, DataSource, IsNull } from "typeorm";
+import { FindOptionsRelations, In, Repository, DataSource, IsNull } from "typeorm";
 import { merge } from "lodash";
 import { PaperQueryDto } from "../dto/paper-query.dto";
 import { Paginated } from "../../lib/interfaces/paginated.interface";
-import { Student, Teacher, User } from "../../users/entities/user.entity";
+import { User } from "../../users/entities/user.entity";
+import { HasRole } from "../../users/has-role";
+import { Enrollment } from "../../users/entities/enrollment.entity";
+import { getMissingUserDetails } from "../../users/user-details";
+import { DocumentReuploadRequest } from "../entities/document-reupload-request.entity";
+import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { UserType } from "../../lib/enums/user-type.enum";
 import { SessionSettingsService } from "../../common/services/session-settings.service";
 import { deepDiff, inclusiveDate } from "../../lib/utils";
@@ -41,7 +46,8 @@ export class PapersService {
   ) {}
 
   defaultRelations: FindOptionsRelations<Paper> = {
-    student: {
+    enrollment: {
+      user: true,
       submission: true,
     },
     teacher: true,
@@ -55,7 +61,7 @@ export class PapersService {
     return merge({}, this.defaultRelations, relations);
   }
 
-  async findOne(id: number, user?: User): Promise<Paper> {
+  async findOne(id: number, user?: RequestUser): Promise<Paper> {
     const paper = await this.papersRepository.findOne({
       where: { id },
       relations: this.defaultRelations,
@@ -64,16 +70,16 @@ export class PapersService {
       throw new NotFoundException();
     }
     if(user && user.type !== UserType.Admin && user.type !== UserType.Secretary) {
-      if(user.type === UserType.Student && paper.student.id !== user.id || user.type === UserType.Teacher && paper.teacher.id !== user.id) {
+      if(user.type === UserType.Student && paper.enrollmentId !== user.enrollmentId || user.type === UserType.Teacher && paper.teacherId !== user.id) {
         throw new ForbiddenException();
       }
     }
     return paper;
   }
 
-  async findOneByStudent(studentId: number): Promise<Paper> {
+  async findOneByEnrollment(enrollmentId: number): Promise<Paper> {
     const paper = await this.papersRepository.findOne({
-      where: { student: { id: studentId } },
+      where: { enrollmentId },
       relations: this.mergeRelations({ 
         committee: { 
           members: { teacher: true }, 
@@ -97,7 +103,7 @@ export class PapersService {
       where: { teacher: { id: teacherId } },
       relations: this.mergeRelations({ 
         teacher: false, 
-        student: { specialization: true },
+        enrollment: { studyProgram: true },
         documentReuploadRequests: false,
         grades: true,
       }),
@@ -106,11 +112,12 @@ export class PapersService {
 
   private async _getQueryBuilder(query: PaperQueryDto) {
     const qb = this.papersRepository.createQueryBuilder('paper')
-      .leftJoinAndSelect('paper.student', 'student')
+      .leftJoinAndSelect('paper.enrollment', 'enrollment')
+      .leftJoinAndSelect('enrollment.user', 'user')
       .leftJoinAndSelect('paper.teacher', 'teacher')
       .leftJoinAndSelect('paper.topics', 'topics')
       .leftJoinAndSelect('paper.committee', 'committee')
-      .leftJoinAndSelect('student.submission', 'submission');
+      .leftJoinAndSelect('enrollment.submission', 'submission');
     
     if(query.minified !== true) {
       qb.leftJoinAndSelect('paper.documents', 'documents')
@@ -144,11 +151,11 @@ export class PapersService {
     if(query.assignedTo) {
       qb.andWhere('paper.committeeId = :committeeId', { committeeId: query.assignedTo });
     }
-    if(query.specializationId || query.domainId || query.forCommittee) {
-      qb.leftJoin('student.specialization', 'specialization');
+    if(query.studyProgramId || query.domainId || query.forCommittee) {
+      qb.leftJoin('enrollment.studyProgram', 'studyProgram');
     }
     if(query.domainId || query.forCommittee) {
-      qb.leftJoin('specialization.domain', 'domain');
+      qb.leftJoin('studyProgram.domain', 'domain');
     }
     if(query.forCommittee) {
       const domainIds = await this.dataSource.createQueryBuilder()
@@ -159,15 +166,15 @@ export class PapersService {
       
       qb.andWhere('domain.id IN (:...domainIds)', { domainIds: domainIds.map(d => d.domainId) });
     }
-    if(query.domainId && !query.specializationId && !query.forCommittee) {
+    if(query.domainId && !query.studyProgramId && !query.forCommittee) {
       qb.andWhere('domain.id = :domainId', { domainId: query.domainId });
     }
-    if(query.specializationId) {
-      qb.andWhere('specialization.id = :specializationId', { specializationId: query.specializationId });
+    if(query.studyProgramId) {
+      qb.andWhere('studyProgram.id = :studyProgramId', { studyProgramId: query.studyProgramId });
     }
     if(query.studentName) {
       qb.andWhere(
-        `(CONCAT(student.firstName, ' ', student.lastName) LIKE :search OR CONCAT(student.lastName, ' ', student.firstName) LIKE :search)`,
+        `(CONCAT(user.firstName, ' ', user.lastName) LIKE :search OR CONCAT(user.lastName, ' ', user.firstName) LIKE :search)`,
         { search: `%${query.studentName}%` },
       );
     }
@@ -200,7 +207,7 @@ export class PapersService {
     });
   }
 
-  async create(dto: CreatePaperDto, user?: User) {
+  async create(dto: CreatePaperDto, user?: RequestUser) {
     if(user?.type === UserType.Teacher) {
       if(dto.teacherId !== user.id) {
         throw new ForbiddenException();
@@ -210,29 +217,33 @@ export class PapersService {
         throw new BadRequestException(translate('errors.papers.outsideAllocationPeriod'));
       }
     }
-    const student = await this.dataSource.getRepository(Student).findOne({
-      where: { id: dto.studentId },
+    const enrollment = await this.dataSource.getRepository(Enrollment).findOne({
+      where: { id: dto.enrollmentId, graduatedAt: IsNull() },
       relations: { 
+        user: true,
         paper: true,
-        extraData: true,
-        specialization: { domain: true },
+        studyProgram: { domain: true },
       },
     });
-    if(!student) {
+    if(!enrollment) {
       throw new BadRequestException(translate('errors.papers.studentNotFound'));
     }
-    if(student.paper) {
+    if(enrollment.paper) {
       throw new BadRequestException(translate('errors.papers.studentAlreadyAssigned'));
     }
-    const teacher = await this.dataSource.getRepository(Teacher).findOneByOrFail({ id: dto.teacherId }).catch(() => {
+    const teacher = await this.dataSource.getRepository(User).findOneByOrFail({ id: dto.teacherId, roles: HasRole(UserType.Teacher) }).catch(() => {
       throw new BadRequestException(translate('errors.papers.teacherNotFound'));
     });
+    const paperType = enrollment.studyProgram.domain.paperType;
+    if(!paperType) {
+      throw new BadRequestException(translate('errors.papers.paperTypeNotSet'));
+    }
     const topics = await this.topicsService.findByIds(dto.topicIds);
     const paper = this.dataSource.getRepository(Paper).create({
       ...dto,
-      type: student.specialization.domain.paperType,
+      type: paperType,
       topics,
-      student,
+      enrollment,
       teacher,
       requiredDocuments: [],
     });
@@ -241,17 +252,17 @@ export class PapersService {
       const savedPaper = await manager.save(paper);
       // Remove all pending applications
       await manager.delete(Application, {
-        student: { id: student.id },
+        enrollmentId: enrollment.id,
         accepted: IsNull(),
       });
       const submission = manager.getRepository(Submission).create({
         isSubmitted: false,
-        student: student,
+        enrollment,
       });
       await manager.save(submission);
       await this.loggerService.log({
         name: LogName.SubmissionCreated,
-        userId: student.id,
+        userId: enrollment.userId,
         submissionId: submission.id,
       }, { user, manager });
       await this.loggerService.log({ 
@@ -269,7 +280,7 @@ export class PapersService {
     });
   }
 
-  async update(paperId: number, dto: UpdatePaperDto, user?: User): Promise<{ result: Paper; documentsGenerated?: boolean; }> {
+  async update(paperId: number, dto: UpdatePaperDto, user?: RequestUser): Promise<{ result: Paper; documentsGenerated?: boolean; }> {
     const paper = await this.findOne(paperId, user);
     if(paper.isValid !== null) {
       throw new BadRequestException(translate('errors.papers.validatedPaperReadOnly'));
@@ -288,7 +299,7 @@ export class PapersService {
     }
     const topics = await this.topicsService.findByIds(dto.topicIds);
     const teacher = dto.teacherId && dto.teacherId !== paper.teacherId 
-      ? await this.dataSource.getRepository(Teacher).findOneBy({ id: dto.teacherId }).catch(() => {
+      ? await this.dataSource.getRepository(User).findOneByOrFail({ id: dto.teacherId, roles: HasRole(UserType.Teacher) }).catch(() => {
           throw new BadRequestException(translate('errors.papers.teacherNotFound'));
         })
       : null;
@@ -315,16 +326,42 @@ export class PapersService {
     };
   }
 
-  async validate(dto: ValidatePaperDto, user?: User): Promise<Paper> {
+  /** Generates the registration documents from the student's current details, replacing outdated ones. */
+  async generateDocuments(paperId: number, user?: RequestUser): Promise<Paper> {
+    const paper = await this.findOne(paperId, user);
+    if(paper.isValid !== null) {
+      throw new BadRequestException(translate('errors.papers.validatedPaperReadOnly'));
+    }
+    if(user?.type === UserType.Student && !await this.sessionSettingsService.canUploadSecretaryFiles()) {
+      // As a last resort, check if there are reupload requests for the generated documents
+      const requests = await this.dataSource.getRepository(DocumentReuploadRequest).find({
+        where: { paperId, documentName: In(['sign_up_form', 'liquidation_form']) },
+      });
+      if(!requests.some(request => request.isActive())) {
+        throw new BadRequestException(translate('errors.documents.outsideModificationPeriod'));
+      }
+    }
+    const missingDetails = getMissingUserDetails(paper.enrollment.user);
+    if(missingDetails.length > 0) {
+      throw new BadRequestException(translate('errors.documents.missingUserDetails', {
+        details: missingDetails.map(detail => translate(`common.property.${detail}`)).join(', '),
+      }));
+    }
+    await this.requiredDocumentsService.updateRequiredDocumentsForPaper(paperId);
+    await this.documentsService.generatePaperDocuments(paperId);
+    return this.findOne(paperId);
+  }
+
+  async validate(dto: ValidatePaperDto, user?: RequestUser): Promise<Paper> {
     const paper = await this.findOne(dto.paperId);
-    if(!paper.student.submission?.isSubmitted) {
+    if(!paper.enrollment.submission?.isSubmitted) {
       throw new BadRequestException(translate('errors.papers.notRegistered'));
     }
     if(paper.isValid !== null) {
       throw new BadRequestException(translate('errors.papers.alreadyValidated'));
     }
     if(dto.isValid) {
-      const generalAverage = dto.generalAverage || paper.student.generalAverage;
+      const generalAverage = dto.generalAverage || paper.enrollment.generalAverage;
       if(!generalAverage || generalAverage < 5) {
         throw new BadRequestException(translate('errors.papers.insufficientAverage'));
       }
@@ -339,19 +376,20 @@ export class PapersService {
       return this.dataSource.transaction(async manager => {
         await manager.save(paper);
         await this.loggerService.log({ name: LogName.PaperValidated, paperId: paper.id }, { user, manager });
-        if(dto.generalAverage && dto.generalAverage !== paper.student.generalAverage) {
-          paper.student.generalAverage = generalAverage;
-          await manager.save(paper.student);
+        if(dto.generalAverage && dto.generalAverage !== paper.enrollment.generalAverage) {
+          paper.enrollment.generalAverage = generalAverage;
+          await manager.update(Enrollment, paper.enrollmentId, { generalAverage });
           await this.loggerService.log({ 
             name: LogName.UserUpdated,
-            userId: paper.student.id,
+            userId: paper.enrollment.userId,
             meta: {
+              enrollmentId: paper.enrollmentId,
               changedFields: { generalAverage },
             }
           }, { user, manager });
         }
         if(signUpForm) {
-          const generationProps = await this.documentGenerationService.getStudentDocumentGenerationProps(paper.id, paper.studentId, manager);
+          const generationProps = await this.documentGenerationService.getStudentDocumentGenerationProps(paper.id, paper.enrollment.userId, manager);
           const documentContent = await this.documentGenerationService.generatePaperDocument('sign_up_form', generationProps);
           await this.documentsService.updateDocumentContent(signUpForm, documentContent, manager);
         }
@@ -365,13 +403,13 @@ export class PapersService {
           await this.loggerService.log({ name: LogName.PaperUnassigned, paperId: paper.id, meta: { fromCommitteeId: paper.committee.id } }, { user, manager });
           paper.committee = null;
         }
-        if(paper.student.submission) {
-          paper.student.submission.isSubmitted = false;
-          await manager.save(paper.student.submission);
+        if(paper.enrollment.submission) {
+          paper.enrollment.submission.isSubmitted = false;
+          await manager.save(paper.enrollment.submission);
           await this.loggerService.log({
             name: LogName.SubmissionUnsubmitted,
-            userId: paper.student.id,
-            submissionId: paper.student.submission.id,
+            userId: paper.enrollment.userId,
+            submissionId: paper.enrollment.submission.id,
           }, { user, manager });
         }
         await this.loggerService.log({ name: LogName.PaperInvalidated, paperId: paper.id }, { user, manager });
@@ -380,7 +418,7 @@ export class PapersService {
     }
   }
 
-  async undoValidation(paperId: number, user?: User): Promise<Paper> {
+  async undoValidation(paperId: number, user?: RequestUser): Promise<Paper> {
     const paper = await this.findOne(paperId);
     if(paper.isValid === null) {
       throw new BadRequestException(translate('errors.papers.notValidated'));
@@ -392,15 +430,17 @@ export class PapersService {
     });
   }
 
-  async delete(paperId: number, user: User): Promise<void> {
+  async delete(paperId: number, user: RequestUser): Promise<void> {
     const paper = await this.findOne(paperId, user);
     if(user.type !== 'admin' && user.type !== 'secretary' && paper.teacherId !== user.id) {
       throw new ForbiddenException();
     }
     await this.dataSource.transaction(async manager => {
-      await this.loggerService.log({ name: LogName.SubmissionDeleted, userId: paper.student.id, submissionId: paper.student.submission!.id }, { user, manager });
+      if(paper.enrollment.submission) {
+        await this.loggerService.log({ name: LogName.SubmissionDeleted, userId: paper.enrollment.userId, submissionId: paper.enrollment.submission.id }, { user, manager });
+      }
       await this.loggerService.log({ name: LogName.PaperDeleted, paperId: paper.id }, { user, manager });
-      await manager.softDelete(Submission, { student: { id: paper.studentId } });
+      await manager.softDelete(Submission, { enrollmentId: paper.enrollmentId });
       if(paper.committee) {
         await this.loggerService.log({ name: LogName.PaperUnassigned, paperId: paper.id, meta: { fromCommitteeId: paper.committee.id } }, { user, manager });
         paper.committee = null;
@@ -410,13 +450,13 @@ export class PapersService {
       await manager.softRemove(paper);
       // Update application (if any) to declined so the student cannot re-apply
       await manager.update(Application, {
-        student: { id: paper.studentId },
+        enrollmentId: paper.enrollmentId,
         accepted: true,
       }, {
         accepted: false,
       });
     });
-    await this.mailService.sendPaperRemovedEmail(paper.student, paper.teacher).catch((e) => {
+    await this.mailService.sendPaperRemovedEmail(paper.enrollment.user, paper.teacher).catch((e) => {
       captureException(e);
     });
   }

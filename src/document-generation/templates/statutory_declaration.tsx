@@ -12,9 +12,10 @@ const styles = StyleSheet.create({
   },
 });
 
-export function StatutoryDeclaration({ student, paper, sessionSettings, signatureSample }: StudentDocumentGenerationProps) {
+export function StatutoryDeclaration({ enrollment, paper, sessionSettings, signatureSample }: StudentDocumentGenerationProps) {
+  const { user, studyProgram } = enrollment;
   return (
-    <Document title={`Declarație pe proprie răspundere - ${student.lastName} ${student.firstName}`}>
+    <Document title={`Declarație pe proprie răspundere - ${user.lastName} ${user.firstName}`}>
       <Page size="A4" style={[styles.page]}>
         <Text style={{ textAlign: 'right', marginBottom: '1cm' }}>
           (Acest document se leagă împreună cu lucrarea de {PAPER_TYPES[paper.type]})
@@ -23,9 +24,9 @@ export function StatutoryDeclaration({ student, paper, sessionSettings, signatur
           Declarație
         </Text>
         <Text style={{ fontSize: 14, textAlign: 'justify' }}>
-          Subsemnatul/Subsemnata {student.lastName} {student.firstName}, candidat la examenul de{' '}
+          Subsemnatul/Subsemnata {user.lastName} {user.firstName}, candidat la examenul de{' '}
           {PAPER_TYPES[paper.type]}, sesiunea {sessionSettings.sessionName.toLocaleUpperCase()},
-          la Facultatea de Matematică şi Informatică, programul de studii {student.specialization.name},
+          la Facultatea de Matematică şi Informatică, programul de studii {studyProgram.name},
           declar pe propria răspundere că lucrarea de faţă este rezultatul muncii mele, pe baza cercetărilor mele 
           și pe baza informaţiilor obţinute din surse care au fost citate şi indicate, conform normelor etice,
           în note și în bibliografie.

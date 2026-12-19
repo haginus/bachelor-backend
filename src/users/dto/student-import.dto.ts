@@ -1,9 +1,10 @@
-import { IsEmail, IsEnum, IsNotEmpty, IsNumberString, IsOptional, IsString } from "class-validator";
+import { IsEmail, IsEnum, IsNotEmpty, IsNumberString, IsOptional, IsString, MaxLength } from "class-validator";
 import { FundingForm } from "../../lib/enums/funding-form.enum";
 import { Transform } from "class-transformer";
 import { unaccent } from "../../lib/utils";
 import { TrimString } from "../../lib/transformers/trim-string.transformer";
 import { CsvColumn } from "../../lib/decorators/csv-column.decorator";
+import { IsYear } from "../../lib/decorators/is-year.decorator";
 import { IsCnp } from "../../lib/validators/is-cnp.validator";
 import { translate } from '../../i18n/translate';
 
@@ -11,7 +12,7 @@ export class StudentImportDto {
 
   @CsvColumn({
     order: 1,
-    entityPropertyPath: 'lastName',
+    entityPropertyPath: 'user.lastName',
     name: 'Nume',
     required: true,
     description: 'Numele de familie al studentului',
@@ -25,7 +26,7 @@ export class StudentImportDto {
 
   @CsvColumn({
     order: 2,
-    entityPropertyPath: 'firstName',
+    entityPropertyPath: 'user.firstName',
     name: 'Prenume',
     required: true,
     description: 'Prenumele studentului',
@@ -39,7 +40,7 @@ export class StudentImportDto {
 
   @CsvColumn({
     order: 3,
-    entityPropertyPath: 'CNP',
+    entityPropertyPath: 'user.cnp',
     name: 'CNP',
     required: false,
     description: 'Codul numeric personal al studentului, dacă acesta are unul',
@@ -49,11 +50,11 @@ export class StudentImportDto {
   @IsOptional()
   @TrimString()
   @IsCnp()
-  CNP?: string | null;
+  cnp?: string | null;
 
   @CsvColumn({
     order: 4,
-    entityPropertyPath: 'email',
+    entityPropertyPath: 'user.email',
     name: 'E-mail',
     required: true,
     description: 'Adresa de e-mail a studentului',
@@ -67,7 +68,7 @@ export class StudentImportDto {
 
   @CsvColumn({
     order: 5,
-    entityPropertyPath: 'group',
+    entityPropertyPath: 'groupName',
     name: 'Grupă',
     required: true,
     description: 'Grupa studentului',
@@ -77,26 +78,24 @@ export class StudentImportDto {
   @IsNumberString()
   @IsNotEmpty()
   @TrimString()
-  group!: string;
+  groupName!: string;
 
 
   @CsvColumn({
     order: 6,
-    entityPropertyPath: 'promotion',
+    entityPropertyPath: 'promotionYear',
     name: 'Promoție',
     required: true,
     description: 'Promoția studentului, adică anul în care a terminat studiile universitare',
     type: 'string',
     example: '2026'
   })
-  @IsNumberString()
-  @IsNotEmpty()
-  @TrimString()
-  promotion!: string;
+  @IsYear()
+  promotionYear!: number;
 
   @CsvColumn({
     order: 7,
-    entityPropertyPath: 'identificationCode',
+    entityPropertyPath: 'enrollmentNumber',
     name: 'Număr matricol',
     required: true,
     description: 'Numărul matricol al studentului',
@@ -106,21 +105,20 @@ export class StudentImportDto {
   @IsString()
   @IsNotEmpty()
   @TrimString()
-  identificationCode!: string;
+  @MaxLength(64)
+  enrollmentNumber!: string;
 
   @CsvColumn({
     order: 8,
-    entityPropertyPath: 'matriculationYear',
+    entityPropertyPath: 'enrollmentYear',
     name: 'An înmatriculare',
     required: true,
     description: 'Anul în care studentul s-a înmatriculat la facultate',
     type: 'string',
     example: '2023'
   })
-  @IsNumberString()
-  @IsNotEmpty()
-  @TrimString()
-  matriculationYear!: string;
+  @IsYear()
+  enrollmentYear!: number;
 
   @CsvColumn({
     order: 9,

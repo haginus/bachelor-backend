@@ -3,10 +3,9 @@ import React from "react";
 import { Cell as _Cell, HeaderCell as _HeaderCell, Row } from "../components/table";
 import { globalStyles } from "../global-styles";
 import { DOMAIN_TYPES, FACULTY_DEAN_NAME, FACULTY_SECRETARY_CHIEF_NAME, PAPER_TYPES } from "../constants";
-import { flattenStyles, getSpecializationName, getSubmissionGrade, getWrittenExamGrade } from "../utils";
+import { flattenStyles, getCatalogName, getStudyProgramName, getSubmissionGrade, getWrittenExamGrade } from "../utils";
 import { Paper } from "../../papers/entities/paper.entity";
 import { SessionSettings } from "../../common/entities/session-settings.entity";
-import { filterFalsy } from "../../lib/utils";
 import { PeopleSignatureFooter } from "../components/people-signature-footer";
 
 const styles = StyleSheet.create({
@@ -47,12 +46,12 @@ export function FinalCatalog({ mode, paperPromotionGroups, sessionSettings }: Fi
       {paperPromotionGroups.map((pageGroup, index) => {
         const referencePromotion = pageGroup[0];
         const referencePaper = referencePromotion[0];
-        const referenceStudent = referencePaper.student;
-        const referenceSpecialization = referenceStudent.specialization;
-        const referenceDomain = referenceSpecialization.domain;
-        const studyYears = referenceSpecialization.studyYears;
+        const referenceEnrollment = referencePaper.enrollment;
+        const referenceStudyProgram = referenceEnrollment.studyProgram;
+        const referenceDomain = referenceStudyProgram.domain;
+        const studyYears = referenceStudyProgram.studyYears;
         const paperTypeString = PAPER_TYPES[referencePaper.type];
-        const secretary = referenceSpecialization.secretary;
+        const secretary = referenceStudyProgram.secretary;
 
         const rowWidth = 535;
         const numberingColumnWidth = 35;
@@ -75,10 +74,10 @@ export function FinalCatalog({ mode, paperPromotionGroups, sessionSettings }: Fi
                 <Text>UNIVERSITATEA DIN BUCUREȘTI</Text>
                 <Text>Facultatea de Matematică și Informatică</Text>
                 <Text>Domeniul de {DOMAIN_TYPES[referenceDomain.type]}: {referenceDomain.name}</Text>
-                <Text>Programul de studii/specializarea: {getSpecializationName(referenceSpecialization)}</Text>
+                <Text>Programul de studii/specializarea: {getStudyProgramName(referenceStudyProgram)}</Text>
                 <Text>Durata studiilor: {studyYears} ani ({studyYears * 2} semestre)</Text>
                 <Text>Număr credite: {60 * studyYears}</Text>
-                <Text>Forma de învățământ: {referenceSpecialization.studyForm.toLocaleUpperCase()}</Text>
+                <Text>Forma de învățământ: {referenceStudyProgram.studyForm.toLocaleUpperCase()}</Text>
               </View>
               <View 
                   style={[
@@ -103,7 +102,7 @@ export function FinalCatalog({ mode, paperPromotionGroups, sessionSettings }: Fi
             {pageGroup.map((promotionGroup, index) => (
               <View key={index} style={{ marginBottom: 10 }}>
                 <Text style={{ fontWeight: 'bold', marginBottom: 4 }}>
-                  Promoția {promotionGroup[0].student.promotion}
+                  Promoția {promotionGroup[0].enrollment.promotionYear}
                 </Text>
                 <Row width={rowWidth} borderBottom>
                   <HeaderCell value="Nr. crt." width={numberingColumnWidth} borderLeft />
@@ -123,15 +122,15 @@ export function FinalCatalog({ mode, paperPromotionGroups, sessionSettings }: Fi
                   <Row key={index} width={rowWidth} borderBottom style={{ marginTop: -1 }}>
                     <Cell value={index + 1 + '.'} width={numberingColumnWidth} borderLeft />
                     <Cell 
-                      value={filterFalsy([paper.student.lastName, paper.student.extraData?.parentInitial, paper.student.firstName]).join(' ')}
+                      value={getCatalogName(paper.enrollment.user)}
                       width={leftSpace}
                       style={{ justifyContent: 'flex-start' }}
                       textStyle={{ textAlign: 'left' }}
                     />
-                    <Cell value={paper.student.matriculationYear} width={matriculationYearColumnWidth} />
+                    <Cell value={paper.enrollment.enrollmentYear.toString()} width={matriculationYearColumnWidth} />
                     {referenceDomain.hasWrittenExam && (
                       <>
-                        <Cell value={getWrittenExamGrade(paper.student.submission)?.toFixed(2) || 'ABSENT'} width={examPart1ColumnWidth} />
+                        <Cell value={getWrittenExamGrade(paper.enrollment.submission)?.toFixed(2) || 'ABSENT'} width={examPart1ColumnWidth} />
                         <Cell value={paper.gradeAverage?.toFixed(2) || 'ABSENT'} width={examPart2ColumnWidth} />
                       </>
                     )}

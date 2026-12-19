@@ -1,6 +1,6 @@
 import { FundingForm } from "../../lib/enums/funding-form.enum";
 import { Column, CreateDateColumn, Entity, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
-import { Specialization } from "./specialization.entity";
+import { StudyProgram } from "./study-program.entity";
 
 @Entity()
 export class SignUpRequest {
@@ -35,8 +35,8 @@ export class SignUpRequest {
   @Column({ type: 'enum', enum: FundingForm })
   fundingForm: FundingForm;
 
-  @ManyToOne(() => Specialization, { nullable: true, onDelete: 'SET NULL' })
-  specialization: Specialization | null;
+  @ManyToOne(() => StudyProgram, { nullable: true, onDelete: 'SET NULL' })
+  specialization: StudyProgram | null;
 
   @CreateDateColumn()
   createdAt: Date;

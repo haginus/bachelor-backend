@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { SessionSettings } from "../entities/session-settings.entity";
-import { DataSource, Repository } from "typeorm";
+import { DataSource, In, Repository } from "typeorm";
 import { getDocumentStoragePath, stripTime } from "../../lib/utils";
 import { SessionSettingsDto } from "../dto/session-settings.dto";
 import { Log } from "../entities/log.entity";
@@ -10,9 +10,9 @@ import { Committee } from "../../grading/entities/committee.entity";
 import { Application } from "../../offers/entities/application.entity";
 import { Offer } from "../../offers/entities/offer.entity";
 import { Document } from "../../papers/entities/document.entity";
-import { Student } from "../../users/entities/user.entity";
+import { Enrollment } from "../../users/entities/enrollment.entity";
 import { PaperGrade } from "../../grading/entities/paper-grade.entity";
-import { UserExtraData } from "../../users/entities/user-extra-data.entity";
+import { hasPassed } from "../../document-generation/utils";
 import { Paper } from "../../papers/entities/paper.entity";
 import { Submission } from "../../grading/entities/submission.entity";
 import { rm } from "fs/promises";
@@ -98,29 +98,42 @@ export class SessionSettingsService {
     await queryRunner.connect();
     await queryRunner.startTransaction();
     try {
-      await queryRunner.manager.deleteAll(Log);
-      const students = await queryRunner.manager.createQueryBuilder(Student, "student")
-        .innerJoinAndSelect("student.paper", "paper")
-        .leftJoinAndSelect("paper.grades", "grades")
-        .getMany();
-      for(const student of students) {
-        if(student.paper.gradeAverage! >= 6) {
-          await queryRunner.manager.remove(student);
-          await queryRunner.manager.remove(student.paper);
-        }
+      const manager = queryRunner.manager;
+      const papers = await manager.find(Paper, {
+        relations: {
+          grades: true,
+          enrollment: {
+            studyProgram: { domain: true },
+            submission: { writtenExamGrade: true },
+          },
+        },
+      });
+      const passedPapers = papers.filter(paper => paper.enrollment && hasPassed(paper));
+      const passedPaperIds = new Set(passedPapers.map(paper => paper.id));
+
+      await manager.deleteAll(Log);
+      if(passedPapers.length > 0) {
+        // Graduates keep their account, but they can no longer act for this enrollment.
+        await manager.update(Enrollment, { id: In(passedPapers.map(paper => paper.enrollmentId)) }, { graduatedAt: new Date() });
+        await manager.delete(Paper, { id: In([...passedPaperIds]) });
       }
-      await queryRunner.manager.updateAll(Paper, { isValid: null, scheduledGrading: null });
-      await queryRunner.manager.deleteAll(Submission);
-      await queryRunner.manager.deleteAll(UserExtraData);
-      await queryRunner.manager.deleteAll(Application);
-      await queryRunner.manager.deleteAll(Offer);
-      await queryRunner.manager.deleteAll(Document);
-      await queryRunner.manager.deleteAll(DocumentReuploadRequest);
-      await queryRunner.manager.deleteAll(PaperGrade);
-      await queryRunner.manager.deleteAll(Committee);
-      const sessionSettings = await queryRunner.manager.save(this.getDefaultSettings());
-      await rm(getDocumentStoragePath(''), { recursive: true, force: true });
+      await manager.updateAll(Paper, { isValid: null, scheduledGrading: null });
+      await manager.deleteAll(Submission);
+      await manager.deleteAll(Application);
+      await manager.deleteAll(Offer);
+      await manager.deleteAll(Document);
+      await manager.deleteAll(DocumentReuploadRequest);
+      await manager.deleteAll(PaperGrade);
+      await manager.deleteAll(Committee);
+      // Students that keep their paper register it again in the new session.
+      const keptPapers = papers.filter(paper => paper.enrollment && !passedPaperIds.has(paper.id));
+      if(keptPapers.length > 0) {
+        await manager.insert(Submission, keptPapers.map(paper => ({ enrollmentId: paper.enrollmentId, isSubmitted: false })));
+      }
+      const sessionSettings = await manager.save(this.getDefaultSettings());
       await queryRunner.commitTransaction();
+      this.settingsCache = sessionSettings;
+      await rm(getDocumentStoragePath(''), { recursive: true, force: true });
       return sessionSettings;
     } catch (err) {
       await queryRunner.rollbackTransaction();

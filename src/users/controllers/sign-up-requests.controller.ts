@@ -2,6 +2,8 @@ import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, StreamableFil
 import { SignUpRequestsService } from "../services/sign-up-requests.service";
 import { UserTypes } from "../../auth/decorators/user-types.decorator";
 import { UserType } from "../../lib/enums/user-type.enum";
+import { CurrentUser } from "../../auth/decorators/current-user.decorator";
+import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { Public } from "../../auth/decorators/public.decorator";
 import { Recaptcha } from "@nestlab/google-recaptcha";
 import { SignUpRequestDto } from "../dto/sign-up-request.dto";
@@ -49,9 +51,10 @@ export class SignUpRequestsController {
   @UserTypes([UserType.Admin, UserType.Secretary])
   async accept(
     @Param('id', ParseIntPipe) id: number,
-    @Body() additionalChanges?: SignUpRequestPartialDto,
-    ) {
-    return this.signUpRequestsService.accept(id, additionalChanges);
+    @Body() additionalChanges: SignUpRequestPartialDto | undefined,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.signUpRequestsService.accept(id, additionalChanges, user);
   }
 
   @Delete(':id')

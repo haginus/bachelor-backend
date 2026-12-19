@@ -3,6 +3,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, Repository } from "typeorm";
 import { RefreshToken } from "./entities/refresh-token.entity";
 import { JwtService } from "@nestjs/jwt";
+import { RefreshTokenPayload } from "../lib/interfaces/jwt-payload.interface";
 
 @Injectable()
 export class RefreshTokensService {
@@ -33,12 +34,25 @@ export class RefreshTokensService {
   }
 
   async findOneByJwt(token: string) {
-    const { id, userId, iat } = this.jwtService.verify<{ id: number; userId: number; iat: number; }>(token);
+    const payload = this.verify(token);
+    if(!payload) {
+      return null;
+    }
+    const { id, userId, iat } = payload;
     const tokenEntity = await this.refreshTokensRepository.findOneBy({ id, userId });
     if(!tokenEntity || Math.floor(tokenEntity.updatedAt.getTime() / 1000) !== iat) {
       return null;
     }
     return tokenEntity;
+  }
+
+  private verify(token: string): RefreshTokenPayload | null {
+    try {
+      const payload = this.jwtService.verify<RefreshTokenPayload>(token);
+      return payload.tokenUse === 'refresh' ? payload : null;
+    } catch {
+      return null;
+    }
   }
 
   async rotate(token: string) {
@@ -77,7 +91,7 @@ export class RefreshTokensService {
 
   private generateToken(id: number, userId: number, issueDate = new Date()): string {
     return this.jwtService.sign(
-      { id, userId, iat: Math.floor(issueDate.getTime() / 1000) },
+      { tokenUse: 'refresh', id, userId, iat: Math.floor(issueDate.getTime() / 1000) } satisfies RefreshTokenPayload,
       { expiresIn: this.expirationTimeMs / 1000 }
     );
   }

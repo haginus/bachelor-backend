@@ -1,10 +1,13 @@
 import { Body, Controller, Delete, Param, Post } from "@nestjs/common";
 import { DocumentReuploadRequestsService } from "../services/document-reupload-requests.service";
 import { DocumentReuploadRequestBulkCreateDto } from "../dto/reupload-request-bulk-create.dto";
+import { UserTypes } from "../../auth/decorators/user-types.decorator";
+import { UserType } from "../../lib/enums/user-type.enum";
 import { CurrentUser } from "../../auth/decorators/current-user.decorator";
-import { User } from "../../users/entities/user.entity";
+import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 
 @Controller('document-reupload-requests')
+@UserTypes([UserType.Admin, UserType.Secretary])
 export class DocumentReuploadRequestsController {
   
   constructor(
@@ -14,7 +17,7 @@ export class DocumentReuploadRequestsController {
   @Post()
   async bulkCreate(
     @Body() dto: DocumentReuploadRequestBulkCreateDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: RequestUser,
   ) {
     return this.documentReuploadRequestsService.bulkCreate(dto, user);
   }
@@ -22,7 +25,7 @@ export class DocumentReuploadRequestsController {
   @Delete(':id')
   async cancel(
     @Param('id') id: number,
-    @CurrentUser() user: User,
+    @CurrentUser() user: RequestUser,
   ) {
     return this.documentReuploadRequestsService.cancel(id, user);
   }

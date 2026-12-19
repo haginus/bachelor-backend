@@ -2,7 +2,8 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { InjectRepository } from "@nestjs/typeorm";
 import { Offer } from "../entities/offer.entity";
 import { Repository } from "typeorm";
-import { TeachersService } from "../../users/services/teachers.service";
+import { UsersService } from "../../users/services/users.service";
+import { UserType } from "../../lib/enums/user-type.enum";
 import { OfferDto } from "../dto/offer.dto";
 import { DomainsService } from "../../users/services/domains.service";
 import { TopicsService } from "../../common/services/topics.service";
@@ -14,7 +15,7 @@ export class OffersService {
   constructor(
     @InjectRepository(Offer) private readonly offersRepository: Repository<Offer>,
     private readonly domainsService: DomainsService,
-    private readonly teachersService: TeachersService,
+    private readonly usersService: UsersService,
     private readonly topicsService: TopicsService,
   ) {}
 
@@ -50,7 +51,7 @@ export class OffersService {
   private async getDtoRelations(dto: OfferDto) {
     return {
       domain: await this.domainsService.findOne(dto.domainId),
-      teacher: await this.teachersService.findOne(dto.teacherId),
+      teacher: await this.usersService.findOneWithRole(dto.teacherId, UserType.Teacher),
       topics: await this.topicsService.findByIds(dto.topicIds),
     };
   }

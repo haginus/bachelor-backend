@@ -5,12 +5,12 @@ import { Committee } from "../entities/committee.entity";
 import { CommitteeDto } from "../dto/committee.dto";
 import { DomainsService } from "../../users/services/domains.service";
 import { CommitteeMemberRole } from "../../lib/enums/committee-member-role.enum";
-import { TeachersService } from "../../users/services/teachers.service";
+import { UsersService } from "../../users/services/users.service";
 import { CommitteeMember } from "../entities/committee-member.entity";
 import { getContentDispositionHeader, inclusiveDate, indexArray } from "../../lib/utils";
 import { Paper } from "../../papers/entities/paper.entity";
 import { PaperGrade } from "../entities/paper-grade.entity";
-import { User } from "../../users/entities/user.entity";
+import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { UserType } from "../../lib/enums/user-type.enum";
 import { GradePaperDto } from "../dto/grade-paper.dto";
 import { DocumentGenerationService } from "../../document-generation/services/document-generation.service";
@@ -26,7 +26,7 @@ export class CommitteesService {
     @InjectRepository(Committee) private readonly committeesRepository: Repository<Committee>,
     @InjectRepository(CommitteeMember) private readonly committeeMembersRepository: Repository<CommitteeMember>,
     private readonly domainsService: DomainsService,
-    private readonly teachersService: TeachersService,
+    private readonly usersService: UsersService,
     private readonly documentGenerationService: DocumentGenerationService,
     private readonly dataSource: DataSource,
     private readonly loggerService: LoggerService,
@@ -58,18 +58,19 @@ export class CommitteesService {
     });
   }
 
-  async findOne(id: number, user?: User): Promise<Committee> {
+  async findOne(id: number, user?: RequestUser): Promise<Committee> {
     const committee = await this.committeesRepository.findOne({
       where: { id },
       relations: {
         ...this.defaultRelations,
         domains: {
-          specializations: true,
+          studyPrograms: true,
         },
         papers: {
-          student: {
+          enrollment: {
+            user: true,
             submission: true,
-            specialization: {
+            studyProgram: {
               domain: true,
             },
           },
@@ -92,13 +93,13 @@ export class CommitteesService {
     return committee;
   }
 
-  private async _findOneMin(id: number, user?: User): Promise<Committee> {
+  private async _findOneMin(id: number, user?: RequestUser): Promise<Committee> {
     const committee = await this.committeesRepository.findOne({
       where: { id },
       relations: {
         ...this.defaultRelations,
         domains: {
-          specializations: true,
+          studyPrograms: true,
         },
       },
     });
@@ -111,7 +112,7 @@ export class CommitteesService {
     return committee;
   }
 
-  private checkCommitteeMembership(committee: Committee, user: User, additionalRights?: MembershipRights[]): CommitteeMember {
+  private checkCommitteeMembership(committee: Committee, user: RequestUser, additionalRights?: MembershipRights[]): CommitteeMember {
     const rightChecks: Record<MembershipRights, (member: CommitteeMember) => boolean> = {
       canGrade: (member) => member.role !== CommitteeMemberRole.Secretary,
       canSchedule: (member) => member.role === CommitteeMemberRole.President || member.role === CommitteeMemberRole.Secretary,
@@ -153,7 +154,7 @@ export class CommitteesService {
     if(!domains.every(domain => domain.type === domains[0].type)) {
       throw new BadRequestException(translate('errors.committees.mixedDomainTypes'));
     }
-    const teachers = await this.teachersService.findAllByIds(dto.members.map(m => m.teacherId));
+    const teachers = await this.usersService.findAllByIdsWithRole(dto.members.map(m => m.teacherId), UserType.Teacher);
     const teacherIndex = indexArray(teachers, t => t.id);
     const members = dto.members.map(memberDto => {
       const teacher = teacherIndex[memberDto.teacherId];
@@ -185,7 +186,7 @@ export class CommitteesService {
     return this.committeesRepository.save(committee);
   }
 
-  async markGradesFinal(id: number, finalGrades = true, user?: User): Promise<Committee> {
+  async markGradesFinal(id: number, finalGrades = true, user?: RequestUser): Promise<Committee> {
     const committee = await this._findOneMin(id);
     if(user && user.type !== UserType.Admin && user.type !== UserType.Secretary) {
       this.checkCommitteeMembership(committee, user, ['canMarkGradesFinal']);
@@ -200,7 +201,7 @@ export class CommitteesService {
     return this.committeesRepository.save(committee);
   }
 
-  async setPapers(id: number, paperIds: number[], user?: User): Promise<Committee> {
+  async setPapers(id: number, paperIds: number[], user?: RequestUser): Promise<Committee> {
     const committee = await this._findOneMin(id);
     const domainSet = new Set(committee.domains.map(d => d.id));
     const papersSet = new Set(paperIds);
@@ -208,16 +209,16 @@ export class CommitteesService {
       where: { id: In(paperIds) },
       relations: {
         committee: true,
-        student: { specialization: { domain: true }, submission: true },
+        enrollment: { studyProgram: { domain: true }, submission: true },
       }
     });
     if(papers.length !== paperIds.length) {
       throw new NotFoundException(translate('errors.committees.papersNotFound'));
     }
-    if(papers.some(paper => !paper.student.submission?.isSubmitted)) {
+    if(papers.some(paper => !paper.enrollment.submission?.isSubmitted)) {
       throw new BadRequestException(translate('errors.committees.papersNotRegistered'));
     }
-    if(papers.some(paper => !domainSet.has(paper.student.specialization.domain.id))) {
+    if(papers.some(paper => !domainSet.has(paper.enrollment.studyProgram.domain.id))) {
       throw new BadRequestException(translate('errors.committees.paperDomainMismatch'));
     }
     if(papers.some(paper => paper.isValid === false)) {
@@ -245,7 +246,7 @@ export class CommitteesService {
     return this._findOneMin(id);
   }
 
-  async schedulePapers(dto: SchedulePapersDto, user: User): Promise<Committee> {
+  async schedulePapers(dto: SchedulePapersDto, user: RequestUser): Promise<Committee> {
     const committee = await this._findOneMin(dto.committeeId);
     this.checkCommitteeMembership(committee, user, ['canSchedule']);
     const paperIndex = indexArray(committee.papers, p => p.id);
@@ -280,7 +281,7 @@ export class CommitteesService {
     return this._findOneMin(dto.committeeId);
   }
 
-  async gradePaper(dto: GradePaperDto, user: User): Promise<PaperGrade> {
+  async gradePaper(dto: GradePaperDto, user: RequestUser): Promise<PaperGrade> {
     const committee = await this._findOneMin(dto.committeeId);
     const committeeMember = this.checkCommitteeMembership(committee, user, ['canGrade']);
     const paper = committee.papers.find(p => p.id === dto.paperId);
@@ -308,7 +309,7 @@ export class CommitteesService {
     });
   }
 
-  async generateCommitteeFile(committeeId: number, fileName: string, user?: User): Promise<StreamableFile> {
+  async generateCommitteeFile(committeeId: number, fileName: string, user?: RequestUser): Promise<StreamableFile> {
     const committee = await this._findOneMin(committeeId);
     const checkCanGenerateFiles = () => {
       if(user && user.type !== UserType.Admin && user.type !== UserType.Secretary) {

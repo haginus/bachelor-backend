@@ -3,10 +3,9 @@ import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { SessionSettings } from "../../common/entities/session-settings.entity";
 import { Submission } from "../../grading/entities/submission.entity";
 import { globalStyles } from "../global-styles";
-import { DOMAIN_TYPES, FACULTY_DEAN_NAME, FACULTY_WRITTEN_EXAM_SECRETARY_NAME, PAPER_TYPES } from "../constants";
+import { DOMAIN_TYPES, FACULTY_DEAN_NAME, FACULTY_WRITTEN_EXAM_SECRETARY_NAME } from "../constants";
 import { Cell as _Cell, HeaderCell as _HeaderCell, Row } from "../components/table";
-import { filterFalsy } from "../../lib/utils";
-import { flattenStyles, getSpecializationName, getWrittenExamGrade } from "../utils";
+import { flattenStyles, getCatalogName, getPaperTypeName, getStudyProgramName, getWrittenExamGrade } from "../utils";
 import { PeopleSignatureFooter } from "../components/people-signature-footer";
 
 interface WrittenExamCatalogProps {
@@ -48,9 +47,9 @@ export function WrittenExamCatalog({ isAfterDisputes = false, submissionPromotio
         const leftSpace = rowWidth - numberingColumnWidth - matriculationYearColumnWidth - gradeColumnWidth;
 
         const referenceSubmission = pageGroup[0][0];
-        const referenceStudent = referenceSubmission.student;
-        const studyYears = referenceStudent.specialization.studyYears;
-        const paperTypeString = PAPER_TYPES[referenceStudent.specialization.domain.paperType];
+        const referenceEnrollment = referenceSubmission.enrollment;
+        const studyYears = referenceEnrollment.studyProgram.studyYears;
+        const paperTypeString = getPaperTypeName(referenceEnrollment.studyProgram.domain.paperType);
 
         const stringifySubmissionGrade = (submission: Submission) => {
           const grade = isAfterDisputes 
@@ -69,11 +68,11 @@ export function WrittenExamCatalog({ isAfterDisputes = false, submissionPromotio
               <View style={globalStyles.sectionColumn}>
                 <Text>UNIVERSITATEA DIN BUCUREȘTI</Text>
                 <Text>Facultatea de Matematică și Informatică</Text>
-                <Text>Domeniul de {DOMAIN_TYPES[referenceStudent.specialization.domain.type]}: {referenceStudent.specialization.domain.name}</Text>
-                <Text>Programul de studii/specializarea: {getSpecializationName(referenceStudent.specialization)}</Text>
+                <Text>Domeniul de {DOMAIN_TYPES[referenceEnrollment.studyProgram.domain.type]}: {referenceEnrollment.studyProgram.domain.name}</Text>
+                <Text>Programul de studii/specializarea: {getStudyProgramName(referenceEnrollment.studyProgram)}</Text>
                 <Text>Durata studiilor: {studyYears} ani ({studyYears * 2} semestre)</Text>
                 <Text>Număr credite: {60 * studyYears}</Text>
-                <Text>Forma de învățământ: {referenceStudent.specialization.studyForm.toLocaleUpperCase()}</Text>
+                <Text>Forma de învățământ: {referenceEnrollment.studyProgram.studyForm.toLocaleUpperCase()}</Text>
               </View>
               <View 
                 style={[
@@ -94,7 +93,7 @@ export function WrittenExamCatalog({ isAfterDisputes = false, submissionPromotio
             {pageGroup.map((promotionGroup, index) => (
               <View key={index} style={{ marginBottom: 10 }}>
                 <Text style={{ fontWeight: 'bold', marginBottom: 4 }}>
-                  Promoția {promotionGroup[0].student.promotion}
+                  Promoția {promotionGroup[0].enrollment.promotionYear}
                 </Text>
                 <Row width={rowWidth} borderBottom>
                   <HeaderCell value="Nr. crt." width={numberingColumnWidth} borderLeft />
@@ -106,12 +105,12 @@ export function WrittenExamCatalog({ isAfterDisputes = false, submissionPromotio
                   <Row key={index} width={rowWidth} borderBottom style={{ marginTop: -1 }}>
                     <Cell value={(index + 1) + '.'} width={numberingColumnWidth} borderLeft />
                     <Cell 
-                      value={filterFalsy([submission.student.lastName, submission.student.extraData?.parentInitial, submission.student.firstName]).join(' ')}
+                      value={getCatalogName(submission.enrollment.user)}
                       width={leftSpace}
                       style={{ justifyContent: 'flex-start' }}
                       textStyle={{ textAlign: 'left' }}
                     />
-                    <Cell value={submission.student.matriculationYear} width={matriculationYearColumnWidth} />
+                    <Cell value={submission.enrollment.enrollmentYear.toString()} width={matriculationYearColumnWidth} />
                     <Cell value={stringifySubmissionGrade(submission)} width={gradeColumnWidth} />
                   </Row>
                 ))}

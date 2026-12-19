@@ -1,5 +1,5 @@
 import { Column, DeleteDateColumn, Entity, Index, JoinColumn, ManyToOne, OneToOne, PrimaryGeneratedColumn } from "typeorm";
-import { Student } from "../../users/entities/user.entity";
+import { Enrollment } from "../../users/entities/enrollment.entity";
 import { WrittenExamGrade } from "./written-exam-grade.entity";
 import { Expose } from "class-transformer";
 
@@ -15,11 +15,14 @@ export class Submission {
   @Column({ nullable: true })
   submittedAt: Date;
 
-  // This is actually a OneToOne relation, but because of soft delete, we need to allow multiple submissions to be linked to the same student
-  @ManyToOne(() => Student, (student) => student.submission, { onDelete: 'CASCADE', orphanedRowAction: 'soft-delete' })
-  @JoinColumn({ name: 'studentId' })
+  @Column('int')
   @Index()
-  student: Student;
+  enrollmentId: number;
+
+  // This is actually a OneToOne relation, but because of soft delete, we need to allow multiple submissions to be linked to the same enrollment
+  @ManyToOne(() => Enrollment, (enrollment) => enrollment.submission, { onDelete: 'CASCADE', orphanedRowAction: 'soft-delete' })
+  @JoinColumn({ name: 'enrollmentId' })
+  enrollment: Enrollment;
 
   @Expose({ groups: ['writtenExamGradesPublic', 'logs'] })
   @OneToOne(() => WrittenExamGrade, grade => grade.submission)

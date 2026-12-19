@@ -1,11 +1,12 @@
-import { BadRequestException, Injectable, InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, InternalServerErrorException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { UsersService } from '../users/services/users.service';
 import { compareSync, hashSync } from 'bcrypt';
 import { User } from '../users/entities/user.entity';
 import { instanceToPlain } from 'class-transformer';
-import { AuthResponse } from '../lib/interfaces/auth-response.interface';
-import { JwtPayload } from '../lib/interfaces/jwt-payload.interface';
+import { AuthResponse, UserArea } from '../lib/interfaces/auth-response.interface';
+import { JwtPayload, SessionArea } from '../lib/interfaces/jwt-payload.interface';
+import { UserType } from '../lib/enums/user-type.enum';
 import { DataSource, EntityManager } from 'typeorm';
 import { ActivationToken } from '../users/entities/activation-token.entity';
 import { ChangePasswordWithActivationTokenDto } from './dto/change-password-with-activation-token.dto';
@@ -13,6 +14,9 @@ import { randomBytes } from 'crypto';
 import { MailService } from '../mail/mail.service';
 import { captureException } from '@sentry/nestjs';
 import { RefreshTokensService } from './refresh-tokens.service';
+import { IdentityClientService } from '../identity/identity-client.service';
+import { IdentitySyncService } from '../identity/identity-sync.service';
+import { SignInWithIdentityDto } from './dto/sign-in-with-identity.dto';
 import { translate } from '../i18n/translate';
 
 @Injectable()
@@ -24,6 +28,8 @@ export class AuthService {
     private readonly refreshTokensService: RefreshTokensService,
     private readonly dataSource: DataSource,
     private readonly mailService: MailService,
+    private readonly identityClient: IdentityClientService,
+    private readonly identitySync: IdentitySyncService,
   ) {}
 
   async validateUser(email: string, pass: string): Promise<any> {
@@ -31,17 +37,33 @@ export class AuthService {
     if(!user) {
       throw new UnauthorizedException(translate('errors.auth.emailNotFound'), 'EMAIL_NOT_FOUND');
     }
-    if(!user.password) {
+    if(!user.passwordHash && user.identityId) {
+      throw new UnauthorizedException(translate('errors.auth.useIdentity'), 'USE_IDENTITY');
+    }
+    if(!user.passwordHash) {
       throw new UnauthorizedException(translate('errors.auth.notActivated'), 'NOT_ACTIVATED');
     }
-    if(!compareSync(pass, user.password)) {
+    if(!compareSync(pass, user.passwordHash)) {
       throw new UnauthorizedException(translate('errors.auth.invalidPassword'), 'INVALID_PASSWORD');
     }
     return user;
   }
 
   signIn(user: User) {
-    return this.createAuthResponse(user);
+    return this.createAuthResponse(user, this.resolveArea(user));
+  }
+
+  getIdentitySignInConfig() {
+    return this.identityClient.getSignInConfig();
+  }
+
+  async signInWithIdentity({ code, codeVerifier }: SignInWithIdentityDto): Promise<AuthResponse> {
+    const identityUser = await this.identityClient.signInWithCode(code, codeVerifier);
+    const userId = await this.identitySync.syncSignedInUser(identityUser);
+    if(!userId) {
+      throw new ForbiddenException(translate('errors.auth.noAccess'), 'NO_ACCESS');
+    }
+    return this.signIn(await this.usersService.findOne(userId));
   }
 
   async refreshTokens(token: string): Promise<{ accessToken: string; refreshToken: string; }> {
@@ -50,8 +72,11 @@ export class AuthService {
     }
     const refreshToken = await this.refreshTokensService.rotate(token);
     const user = await this.usersService.findOne(refreshToken.userId);
+    const { type = null, enrollmentId = null, ...additionalPayload } = refreshToken.additionalPayload || {};
+    // The user may have lost access to the area since the session was created
+    const area = this.resolveArea(user, { type, enrollmentId });
     return {
-      accessToken: this.signAccessToken(refreshToken.id, user, refreshToken.additionalPayload || undefined),
+      accessToken: this.signAccessToken(refreshToken.id, user, area, additionalPayload),
       refreshToken: refreshToken.token,
     };
   }
@@ -60,32 +85,66 @@ export class AuthService {
     await this.refreshTokensService.revoke(user.rti);
   }
 
-  async findAlternativeIdentities(userId: number, email: string): Promise<User[]> {
-    const users = await this.usersService.findAllByEmail(email);
-    return users.filter(u => u.id !== userId);
+  /** Lists the areas a user can act in: one for each staff role and one for each active enrollment. */
+  getAreas(user: User): UserArea[] {
+    if(user.disabledAt) {
+      return [];
+    }
+    const staffAreas = [UserType.Admin, UserType.Secretary, UserType.Teacher]
+      .filter(type => user.roles.includes(type))
+      .map(type => ({ type, enrollmentId: null }));
+    const studentAreas = user.enrollments
+      .filter(enrollment => !enrollment.graduatedAt)
+      .sort((a, b) => b.promotionYear - a.promotionYear || b.id - a.id)
+      .map(enrollment => ({ type: UserType.Student, enrollmentId: enrollment.id, enrollment }));
+    return [...staffAreas, ...studentAreas];
   }
 
-  async switch(userId: number, currentUser: JwtPayload) {
-    const user = await this.usersService.findOne(userId);
-    if(currentUser.email !== user.email) {
-      throw new UnauthorizedException(translate('errors.auth.switchForbidden'));
+  async findAreas(userId: number): Promise<UserArea[]> {
+    return this.getAreas(await this.usersService.findOne(userId));
+  }
+
+  /**
+   * Returns the requested area, if the user has access to it. If none is requested, the user enters
+   * their only area. With several or no areas, the session starts without one.
+   */
+  private resolveArea(user: User, requestedArea?: SessionArea): SessionArea {
+    const areas: SessionArea[] = this.getAreas(user);
+    const withoutArea: SessionArea = { type: null, enrollmentId: null };
+    if(!requestedArea) {
+      requestedArea = areas.length === 1 ? areas[0] : withoutArea;
     }
+    const { type, enrollmentId } = requestedArea;
+    const hasAccess = !user.disabledAt && (
+      type === null || areas.some(area => area.type === type && area.enrollmentId === enrollmentId)
+    );
+    if(!hasAccess) {
+      throw new ForbiddenException(translate('errors.auth.noAccess'), 'NO_ACCESS');
+    }
+    return { type, enrollmentId };
+  }
+
+  async switch(requestedArea: SessionArea, currentUser: JwtPayload) {
+    const user = await this.usersService.findOne(currentUser.id);
+    const area = this.resolveArea(user, requestedArea);
     const additionalPayload: Partial<JwtPayload> = {};
     if(currentUser._impersonatedBy) {
       additionalPayload._impersonatedBy = currentUser._impersonatedBy;
     }
     await this.refreshTokensService.revoke(currentUser.rti);
-    return this.createAuthResponse(user, additionalPayload);
+    return this.createAuthResponse(user, area, additionalPayload);
   }
 
-  async validateSudoPassword(sudoPassword: string, user: JwtPayload): Promise<boolean> {
-    return this.validateUser(user.email, sudoPassword).then(() => true).catch(() => false);
+  // TODO: replace with a recent FMI Identity sign-in. Until then, any password is accepted.
+  async validateSudoPassword(_sudoPassword: string, user: JwtPayload): Promise<boolean> {
+    return user.type === UserType.Admin;
   }
 
-  async impersonate(userId: number, impersonator: JwtPayload) {
+  async impersonate(userId: number, impersonator: JwtPayload, requestedArea?: SessionArea) {
     const user = await this.usersService.findOne(userId);
+    const area = this.resolveArea(user, requestedArea);
     await this.refreshTokensService.revoke(impersonator.rti);
-    return this.createAuthResponse(user, { _impersonatedBy: impersonator.id });
+    return this.createAuthResponse(user, area, { _impersonatedBy: impersonator.id });
   }
 
   async releaseImpersonation(user: JwtPayload) {
@@ -93,8 +152,9 @@ export class AuthService {
       throw new UnauthorizedException();
     }
     const impersonator = await this.usersService.findOne(user._impersonatedBy);
+    const area = this.resolveArea(impersonator, { type: UserType.Admin, enrollmentId: null });
     await this.refreshTokensService.revoke(user.rti);
-    return this.createAuthResponse(impersonator);
+    return this.createAuthResponse(impersonator, area);
   }
 
   private async _findActivationToken(token: string) {
@@ -111,7 +171,7 @@ export class AuthService {
   async checkActivationToken(token: string): Promise<{ isSignUp: boolean; email: string; firstName: string; }> {
     const activationToken = await this._findActivationToken(token);
     return { 
-      isSignUp: !activationToken.user.password,
+      isSignUp: !activationToken.user.passwordHash,
       email: activationToken.user.email,
       firstName: activationToken.user.firstName 
     };
@@ -150,31 +210,35 @@ export class AuthService {
   async changePasswordWithActivationToken({ token, newPassword }: ChangePasswordWithActivationTokenDto): Promise<AuthResponse> {
     const activationToken = await this._findActivationToken(token);
     const user = activationToken.user;
+    if(user.disabledAt) {
+      throw new UnauthorizedException(translate('errors.auth.invalidActivationCode'), 'INVALID_ACTIVATION_CODE');
+    }
     await this.dataSource.transaction(async manager => {
       activationToken.used = true;
-      user.password = hashSync(newPassword, 10);
+      user.passwordHash = hashSync(newPassword, 10);
       await manager.save(activationToken);
       await manager.save(user);
     });
-    return this.createAuthResponse(await this.usersService.findOne(user.id));
+    return this.signIn(await this.usersService.findOne(user.id));
   }
 
-  private signAccessToken(rti: number, user: User, additionalPayload?: Partial<JwtPayload>): string {
-    const payload: JwtPayload = { rti, id: user.id, email: user.email, type: user.type, ...additionalPayload };
+  private signAccessToken(rti: number, user: User, area: SessionArea, additionalPayload?: Partial<JwtPayload>): string {
+    const payload: JwtPayload = { ...additionalPayload, ...area, rti, id: user.id, email: user.email, tokenUse: 'access' };
     return this.jwtService.sign(payload);
   }
 
-  private async createAuthResponse(user: User, additionalPayload?: Partial<JwtPayload>): Promise<AuthResponse> {
+  private async createAuthResponse(user: User, area: SessionArea, additionalPayload?: Partial<JwtPayload>): Promise<AuthResponse> {
+    user.type = area.type;
+    user.enrollmentId = area.enrollmentId;
     if(additionalPayload?._impersonatedBy) {
       user._impersonatedBy = additionalPayload._impersonatedBy;
     }
-    const alternativeIdentities = await this.findAlternativeIdentities(user.id, user.email);
-    const refreshToken = await this.refreshTokensService.create(user.id, additionalPayload);
+    const refreshToken = await this.refreshTokensService.create(user.id, { ...area, ...additionalPayload });
     return {
-      accessToken: this.signAccessToken(refreshToken.id, user, additionalPayload),
+      accessToken: this.signAccessToken(refreshToken.id, user, area, additionalPayload),
       refreshToken: refreshToken.token,
       user: instanceToPlain(user, { groups: ['full'] }) as User,
-      alternativeIdentities: instanceToPlain(alternativeIdentities, { groups: ['full'] }) as User[],
+      areas: instanceToPlain(this.getAreas(user), { groups: ['full'] }) as UserArea[],
     };
   }
 }

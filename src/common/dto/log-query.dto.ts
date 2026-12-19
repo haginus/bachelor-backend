@@ -56,9 +56,6 @@ export class LogQueryDto extends PaginatedQueryDto {
   submissionId?: ValueContainer<number | null>[];
 
   @IsClause(withNumbersOrNull)
-  userExtraDataId?: ValueContainer<number | null>[];
-
-  @IsClause(withNumbersOrNull)
   paperId?: ValueContainer<number | null>[];
 
   @IsClause(withNumbersOrNull)

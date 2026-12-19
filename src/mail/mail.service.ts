@@ -5,6 +5,7 @@ import { join } from 'path';
 import { ReactEmailAdapter } from './adapters/react-email.adapter';
 import { mailContexts } from './mock';
 import { User } from '../users/entities/user.entity';
+import { RequestUser } from '../lib/interfaces/jwt-payload.interface';
 import { Application } from '../offers/entities/application.entity';
 import { SignUpRequest } from '../users/entities/sign-up-request.entity';
 import { Paper } from '../papers/entities/paper.entity';
@@ -99,7 +100,7 @@ export class MailService {
   async sendPaperCreatedEmail(paper: Paper) {
     const url = `${this.frontendUrl}/student/submission`;
     return this.mailerService.sendMail({
-      to: paper.student.email,
+      to: paper.enrollment.user.email,
       subject: `Asocierea dvs. cu ${paper.teacher.firstName} ${paper.teacher.lastName}`,
       template: './paper-created',
       context: { paper, url },
@@ -116,8 +117,8 @@ export class MailService {
     });
   }
 
-  async sendDocumentReuploadRequestNoticeEmail(paper: Paper, requests: DocumentReuploadRequest[], requestUser?: User) {
-    const user = paper.student;
+  async sendDocumentReuploadRequestNoticeEmail(paper: Paper, requests: DocumentReuploadRequest[], requestUser?: RequestUser) {
+    const user = paper.enrollment.user;
     const url = `${this.frontendUrl}/student/submission`;
     return this.mailerService.sendMail({
       to: user.email,

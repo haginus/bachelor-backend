@@ -11,39 +11,39 @@ const liquidationForm: RequiredDocumentSpec = {
   types: { generated: true, signed: true },
   acceptedMimeTypes: 'application/pdf',
   uploadBy: DocumentUploadPerspective.Student,
-  getGenerationMetadata: ({ student, paper }: StudentDocumentGenerationProps) => ({
+  getGenerationMetadata: ({ enrollment, paper }: StudentDocumentGenerationProps) => ({
     student: {
-      lastName: student.lastName,
-      firstName: student.firstName,
-      email: student.email,
-      CNP: student.CNP,
-      specialization: {
-        name: student.specialization.name,
-        studyForm: student.specialization.studyForm,
+      lastName: enrollment.user.lastName,
+      firstName: enrollment.user.firstName,
+      email: enrollment.user.email,
+      cnp: enrollment.user.cnp,
+      studyProgram: {
+        name: enrollment.studyProgram.name,
+        studyForm: enrollment.studyProgram.studyForm,
         domain: {
-          name: student.specialization.domain.name,
-          type: student.specialization.domain.type,
+          name: enrollment.studyProgram.domain.name,
+          type: enrollment.studyProgram.domain.type,
         }
       },
-      promotion: student.promotion,
-      fundingForm: student.fundingForm,
-      extraData: {
-        dateOfBirth: student.extraData.dateOfBirth,
-        placeOfBirthCountry: student.extraData.placeOfBirthCountry,
-        placeOfBirthCounty: student.extraData.placeOfBirthCounty,
-        placeOfBirthLocality: student.extraData.placeOfBirthLocality,
+      promotionYear: enrollment.promotionYear,
+      fundingForm: enrollment.fundingForm,
+      details: {
+        dateOfBirth: enrollment.user.dateOfBirth,
+        placeOfBirthCountry: enrollment.user.placeOfBirth.country,
+        placeOfBirthRegion: enrollment.user.placeOfBirth.region,
+        placeOfBirthLocality: enrollment.user.placeOfBirth.locality,
         address: {
-          locality: student.extraData.address.locality,
-          county: student.extraData.address.county,
-          street: student.extraData.address.street,
-          streetNumber: student.extraData.address.streetNumber,
-          building: student.extraData.address.building,
-          stair: student.extraData.address.stair,
-          floor: student.extraData.address.floor,
-          apartment: student.extraData.address.apartment,
+          locality: enrollment.user.address.locality,
+          region: enrollment.user.address.region,
+          street: enrollment.user.address.street,
+          number: enrollment.user.address.number,
+          building: enrollment.user.address.building,
+          stair: enrollment.user.address.stair,
+          floor: enrollment.user.address.floor,
+          apartment: enrollment.user.address.apartment,
         },
-        mobilePhone: student.extraData.mobilePhone,
-        personalEmail: student.extraData.personalEmail,
+        mobile: enrollment.user.mobile,
+        personalEmail: enrollment.user.personalEmail,
       },
     },
     paper: {
@@ -60,38 +60,38 @@ export const requiredDocumentSpecs: RequiredDocumentSpec[] = [
     types: { generated: true, signed: true },
     acceptedMimeTypes: 'application/pdf',
     uploadBy: DocumentUploadPerspective.Student,
-    getGenerationMetadata: ({ student, paper }: StudentDocumentGenerationProps) => ({
+    getGenerationMetadata: ({ enrollment, paper }: StudentDocumentGenerationProps) => ({
       student: {
-        lastName: student.lastName,
-        firstName: student.firstName,
-        email: student.email,
-        CNP: student.CNP,
-        specialization: {
-          name: student.specialization.name,
-          studyForm: student.specialization.studyForm,
+        lastName: enrollment.user.lastName,
+        firstName: enrollment.user.firstName,
+        email: enrollment.user.email,
+        cnp: enrollment.user.cnp,
+        studyProgram: {
+          name: enrollment.studyProgram.name,
+          studyForm: enrollment.studyProgram.studyForm,
           domain: {
-            name: student.specialization.domain.name,
+            name: enrollment.studyProgram.domain.name,
           }
         },
-        promotion: student.promotion,
-        fundingForm: student.fundingForm,
-        identificationCode: student.identificationCode,
-        group: student.group,
-        generalAverage: student.generalAverage,
-        extraData: {
-          birthLastName: student.extraData.birthLastName,
-          parentInitial: student.extraData.parentInitial,
-          fatherName: student.extraData.fatherName,
-          motherName: student.extraData.motherName,
-          dateOfBirth: student.extraData.dateOfBirth,
-          civilState: student.extraData.civilState,
-          citizenship: student.extraData.citizenship,
-          ethnicity: student.extraData.ethnicity,
-          placeOfBirthCountry: student.extraData.placeOfBirthCountry,
-          placeOfBirthCounty: student.extraData.placeOfBirthCounty,
-          placeOfBirthLocality: student.extraData.placeOfBirthLocality,
-          landline: student.extraData.landline,
-          mobilePhone: student.extraData.mobilePhone,
+        promotionYear: enrollment.promotionYear,
+        fundingForm: enrollment.fundingForm,
+        enrollmentNumber: enrollment.enrollmentNumber,
+        groupName: enrollment.groupName,
+        generalAverage: enrollment.generalAverage,
+        details: {
+          birthLastName: enrollment.user.birthLastName,
+          parentInitial: enrollment.user.parentInitial,
+          fatherFirstName: enrollment.user.fatherFirstName,
+          motherFirstName: enrollment.user.motherFirstName,
+          dateOfBirth: enrollment.user.dateOfBirth,
+          civilStatus: enrollment.user.civilStatus,
+          citizenship: enrollment.user.citizenship,
+          ethnicity: enrollment.user.ethnicity,
+          placeOfBirthCountry: enrollment.user.placeOfBirth.country,
+          placeOfBirthRegion: enrollment.user.placeOfBirth.region,
+          placeOfBirthLocality: enrollment.user.placeOfBirth.locality,
+          landline: enrollment.user.landline,
+          mobile: enrollment.user.mobile,
         }
       },
       paper: {
@@ -111,13 +111,13 @@ export const requiredDocumentSpecs: RequiredDocumentSpec[] = [
     types: { generated: true, signed: true },
     acceptedMimeTypes: 'application/pdf',
     uploadBy: DocumentUploadPerspective.Student,
-    getGenerationMetadata: ({ student, paper }: StudentDocumentGenerationProps) => ({
+    getGenerationMetadata: ({ enrollment, paper }: StudentDocumentGenerationProps) => ({
       student: {
-        lastName: student.lastName,
-        firstName: student.firstName,
-        email: student.email,
-        specialization: {
-          name: student.specialization.name,
+        lastName: enrollment.user.lastName,
+        firstName: enrollment.user.firstName,
+        email: enrollment.user.email,
+        studyProgram: {
+          name: enrollment.studyProgram.name,
         },
       },
       paper: {
@@ -128,7 +128,7 @@ export const requiredDocumentSpecs: RequiredDocumentSpec[] = [
   {
     ...liquidationForm,
     onlyFor({ paper, sessionSettings }) {
-      return paper.student.promotion == sessionSettings.currentPromotion;
+      return paper.enrollment.promotionYear === Number(sessionSettings.currentPromotion);
     },
   },
   {
@@ -139,7 +139,7 @@ export const requiredDocumentSpecs: RequiredDocumentSpec[] = [
       en: 'Download and print the generated template. Sign the document, then obtain the signatures from the departments listed on the form. Upload a scanned copy of the form to the platform.',
     },
     onlyFor({ paper, sessionSettings }) {
-      return paper.student.promotion != sessionSettings.currentPromotion;
+      return paper.enrollment.promotionYear !== Number(sessionSettings.currentPromotion);
     },
   },
   {
@@ -164,7 +164,7 @@ export const requiredDocumentSpecs: RequiredDocumentSpec[] = [
     category: DocumentCategory.SecretaryFiles,
     types: { copy: true },
     acceptedMimeTypes: 'application/pdf,image/png,image/jpeg',
-    onlyFor: ({ paper }) => ['married', 're_married', 'widow'].includes(paper.student.extraData?.civilState),
+    onlyFor: ({ paper }) => !!paper.enrollment.user.civilStatus && ['married', 're_married', 'widow'].includes(paper.enrollment.user.civilStatus),
     uploadBy: DocumentUploadPerspective.Student,
   },
   {

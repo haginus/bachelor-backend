@@ -50,7 +50,7 @@ export class PaperQueryDto extends PaginatedQueryDto {
 
   @IsOptional()
   @IsIntId()
-  specializationId?: number;
+  studyProgramId?: number;
 
   @IsOptional()
   @IsString()

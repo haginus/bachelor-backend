@@ -50,7 +50,7 @@ export class TeacherImportDto {
 
   @CsvColumn({
     order: 4,
-    entityPropertyPath: 'CNP',
+    entityPropertyPath: 'cnp',
     name: 'CNP',
     required: false,
     description: 'Codul numeric personal al profesorului, dacă acesta are unul',
@@ -60,7 +60,7 @@ export class TeacherImportDto {
   @IsOptional()
   @IsCnp()
   @TrimString()
-  CNP?: string | null;
+  cnp?: string | null;
 
   @CsvColumn({
     order: 5,

@@ -4,7 +4,8 @@ import { Application } from "../entities/application.entity";
 import { FindOptionsRelations, FindOptionsWhere, IsNull, Repository, DataSource } from "typeorm";
 import { ApplicationQueryDto } from "../dto/application-query.dto";
 import { merge } from "lodash";
-import { Student, User } from "../../users/entities/user.entity";
+import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
+import { EnrollmentsService } from "../../users/services/enrollments.service";
 import { UserType } from "../../lib/enums/user-type.enum";
 import { ApplicationDto } from "../dto/application.dto";
 import { SessionSettingsService } from "../../common/services/session-settings.service";
@@ -25,6 +26,7 @@ export class ApplicationsService {
     @InjectRepository(Application) private readonly applicationsRepository: Repository<Application>,
     private readonly sessionSettingsService: SessionSettingsService,
     private readonly offersService: OffersService,
+    private readonly enrollmentsService: EnrollmentsService,
     private readonly requiredDocumentsService: RequiredDocumentsService,
     private readonly mailService: MailService,
     private readonly loggerService: LoggerService,
@@ -52,11 +54,11 @@ export class ApplicationsService {
     return where;
   }
 
-  findAllByStudent(studentId: number, query: ApplicationQueryDto): Promise<Application[]> {
+  findAllByEnrollment(enrollmentId: number, query: ApplicationQueryDto): Promise<Application[]> {
     return this.applicationsRepository.find({
       where: { 
         ...this.getWhereClause(query),
-        student: { id: studentId }
+        enrollmentId,
       },
       relations: this.mergeRelations({ 
         offer: { teacher: true } 
@@ -71,16 +73,16 @@ export class ApplicationsService {
         offer: { teacher: { id: teacherId } }
       },
       relations: this.mergeRelations({
-        student: true,
+        enrollment: { user: true },
       }),
     });
   }
 
-  async findOne(id: number, user?: User): Promise<Application> {
+  async findOne(id: number, user?: RequestUser): Promise<Application> {
     const application = await this.applicationsRepository.findOne({
       where: { id },
       relations: this.mergeRelations({
-        student: true,
+        enrollment: { user: true },
         offer: { teacher: true },
       }),
     });
@@ -89,7 +91,7 @@ export class ApplicationsService {
     }
     if(
       user && (
-        (user.type === UserType.Student && application.student.id !== user.id) ||
+        (user.type === UserType.Student && application.enrollmentId !== user.enrollmentId) ||
         (user.type === UserType.Teacher && application.offer.teacher.id !== user.id) ||
         user.type === UserType.Secretary
       )
@@ -99,15 +101,16 @@ export class ApplicationsService {
     return application;
   }
 
-  async create(dto: ApplicationDto, student: Student): Promise<Application> {
+  async create(dto: ApplicationDto, user: RequestUser): Promise<Application> {
     if(!await this.sessionSettingsService.canApply()) {
       throw new BadRequestException(translate('errors.applications.outsideApplicationPeriod'));
     }
-    if(student.paper) {
+    const enrollment = await this.enrollmentsService.findOne(user.enrollmentId!);
+    if(enrollment.paper) {
       throw new BadRequestException(translate('errors.applications.thesisAlreadyAssigned'));
     }
     const offer = await this.offersService.findOne(dto.offerId);
-    if(offer.domain.id !== student.specialization.domain.id) {
+    if(offer.domain.id !== enrollment.studyProgram.domain.id) {
       throw new BadRequestException(translate('errors.applications.offerNotEligible'));
     }
     if(offer.availableSeats <= 0) {
@@ -116,7 +119,7 @@ export class ApplicationsService {
     const existingApplication = await this.applicationsRepository.findOne({
       where: {
         offer: { id: dto.offerId },
-        student: { id: student.id },
+        enrollmentId: enrollment.id,
       },
     });
     if(existingApplication) {
@@ -125,14 +128,14 @@ export class ApplicationsService {
     const application = this.applicationsRepository.create({
       ...dto,
       offer,
-      student,
+      enrollment,
     });
     const savedApplication = await this.applicationsRepository.save(application);
-    await this.mailService.sendNewApplicationEmail(student, savedApplication.offer.teacher, savedApplication);
+    await this.mailService.sendNewApplicationEmail(enrollment.user, savedApplication.offer.teacher, savedApplication);
     return savedApplication;
   }
 
-  private async findApplicationForTeacher(id: number, user: User): Promise<Application> {
+  private async findApplicationForTeacher(id: number, user: RequestUser): Promise<Application> {
     const application = await this.findOne(id);
     if(application.accepted !== null) {
       throw new BadRequestException(translate('errors.applications.alreadyAnswered'));
@@ -143,37 +146,41 @@ export class ApplicationsService {
     return application;
   }
 
-  async accept(id: number, user: User): Promise<Application> {
+  async accept(id: number, user: RequestUser): Promise<Application> {
     const application = await this.findApplicationForTeacher(id, user);
     if(application.offer.availableSeats <= 0) {
       throw new BadRequestException(translate('errors.applications.increaseOfferLimit'));
+    }
+    const paperType = application.offer.domain.paperType;
+    if(!paperType) {
+      throw new BadRequestException(translate('errors.papers.paperTypeNotSet'));
     }
     application.accepted = true;
     const paperPayload = {
       title: application.title,
       description: application.description,
-      type: application.offer.domain.paperType,
-      studentId: application.student.id,
+      type: paperType,
+      enrollmentId: application.enrollmentId,
       teacherId: application.offer.teacher.id,
       topicIds: application.offer.topics.map(t => t.id),
     };
     const paper = this.dataSource.getRepository(Paper).create({
       ...paperPayload,
       topics: application.offer.topics,
-      student: application.student,
+      enrollment: application.enrollment,
       teacher: application.offer.teacher,
       requiredDocuments: [],
     });
     paper.requiredDocuments = await this.requiredDocumentsService.getRequiredDocumentsForPaper(paper);
     const submission = this.dataSource.getRepository(Submission).create({
       isSubmitted: false,
-      student: application.student,
+      enrollment: application.enrollment,
     });
     await this.dataSource.transaction(async manager => {
       await manager.save(application);
       // Remove other pending applications of the student
       await manager.delete(Application, {
-        student: { id: application.student.id },
+        enrollmentId: application.enrollmentId,
         accepted: IsNull(),
       });
       await manager.save(paper);
@@ -189,28 +196,28 @@ export class ApplicationsService {
       }, { user, manager });
       await this.loggerService.log({
         name: LogName.SubmissionCreated,
-        userId: application.student.id,
+        userId: application.enrollment.userId,
         submissionId: submission.id,
       }, { user, manager });
-      await this.mailService.sendAcceptedApplicationEmail(application.student, application.offer.teacher, application);
+      await this.mailService.sendAcceptedApplicationEmail(application.enrollment.user, application.offer.teacher, application);
     });
     return application;
   }
 
-  async decline(id: number, user: User): Promise<Application> {
+  async decline(id: number, user: RequestUser): Promise<Application> {
     const application = await this.findApplicationForTeacher(id, user);
     application.accepted = false;
     const savedApplication = await this.applicationsRepository.save(application);
-    await this.mailService.sendRejectedApplicationEmail(savedApplication.student, savedApplication.offer.teacher, savedApplication);
+    await this.mailService.sendRejectedApplicationEmail(savedApplication.enrollment.user, savedApplication.offer.teacher, savedApplication);
     return savedApplication;
   }
 
-  async withdraw(id: number, user: User): Promise<void> {
+  async withdraw(id: number, user: RequestUser): Promise<void> {
     const application = await this.findOne(id);
     if(application.accepted !== null) {
       throw new BadRequestException(translate('errors.applications.alreadyAnswered'));
     }
-    if(application.student.id !== user.id) {
+    if(application.enrollmentId !== user.enrollmentId) {
       throw new ForbiddenException();
     }
     await this.applicationsRepository.delete(id);

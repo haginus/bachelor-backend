@@ -1,22 +1,26 @@
-import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, InternalServerErrorException, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { isStudent, Student, User } from "../entities/user.entity";
-import { EntityManager, FindOptionsRelations, Repository, DataSource, In } from "typeorm";
+import { TEACHER_COUNTERS, TeacherCounter, teacherCounterQueries, User } from "../entities/user.entity";
+import { Enrollment } from "../entities/enrollment.entity";
+import { Brackets, EntityManager, FindOptionsRelations, In, Repository, SelectQueryBuilder, DataSource, IsNull } from "typeorm";
+import { isUndefined, omitBy } from "lodash";
+import { CreateUserDto } from "../dto/create-user.dto";
+import { UpdateUserDto } from "../dto/update-user.dto";
+import { UserQueryDto, UserSortField } from "../dto/user-query.dto";
+import { UserLookupQueryDto, UserLookupResult } from "../dto/user-lookup.dto";
+import { EnrollmentsService } from "./enrollments.service";
+import { HasRole, hasRoleCondition } from "../has-role";
+import { Paginated } from "../../lib/interfaces/paginated.interface";
+import { indexArray } from "../../lib/utils";
 import { ValidateUserDto } from "../dto/validate-user.dto";
 import { TopicsService } from "../../common/services/topics.service";
-import { UserExtraData } from "../entities/user-extra-data.entity";
-import { UserExtraDataDto } from "../dto/user-extra-data.dto";
-import { DocumentsService } from "../../papers/services/documents.service";
-import { RequiredDocumentsService } from "../../papers/services/required-documents.service";
 import { ActivationToken } from "../entities/activation-token.entity";
 import { randomBytes } from "crypto";
 import { MailService } from "../../mail/mail.service";
-import { SessionSettingsService } from "../../common/services/session-settings.service";
-import { DocumentReuploadRequest } from "../../papers/entities/document-reupload-request.entity";
 import { LoggerService } from "../../common/services/logger.service";
 import { LogName } from "../../lib/enums/log-name.enum";
-import { deepDiff } from "../../lib/utils";
-import { instanceToPlain } from "class-transformer";
+import { isStaffRole, StaffRole, UserType } from "../../lib/enums/user-type.enum";
+import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { captureException } from "@sentry/nestjs";
 import { translate } from '../../i18n/translate';
 
@@ -25,24 +29,185 @@ export class UsersService {
   
   constructor(
     @InjectRepository(User) private readonly usersRepository: Repository<User>,
-    @InjectRepository(UserExtraData) private readonly userExtraDataRepository: Repository<UserExtraData>,
+    private readonly enrollmentsService: EnrollmentsService,
     private readonly topicsService: TopicsService,
-    private readonly documentsService: DocumentsService,
-    private readonly requiredDocumentsService: RequiredDocumentsService,
-    private readonly sessionSettingsService: SessionSettingsService,
     private readonly dataSource: DataSource,
     private readonly mailService: MailService,
     private readonly loggerService: LoggerService,
   ) {}
 
-  private defaultRelations: FindOptionsRelations<User & Student> = {
+  private defaultRelations: FindOptionsRelations<User> = {
     profile: true,
-    specialization: { domain: true },
-    paper: true,
+    enrollments: {
+      studyProgram: { domain: true },
+      paper: true,
+    },
   };
 
-  async findAll(): Promise<User[]> {
-    return this.usersRepository.find();
+  /** Lists users, without the disabled ones. Their enrollments are included, except for graduated ones. */
+  async findAll(query: UserQueryDto): Promise<Paginated<User>> {
+    const filters = this.getFilteredQueryBuilder(query, false);
+    const { count } = (await filters.clone().select('COUNT(DISTINCT user.id)', 'count').getRawOne<{ count: string }>())!;
+
+    // Find the users of the page first: joined enrollments would otherwise count towards the limit.
+    const page = await filters
+      .select('user.id', 'id')
+      .addSelect(this.getSortExpression(query.sortBy), 'sortValue')
+      .groupBy('user.id')
+      .orderBy('sortValue', query.sortDirection.toUpperCase() as 'ASC' | 'DESC')
+      .addOrderBy('id', 'ASC')
+      .limit(query.limit)
+      .offset(query.offset)
+      .getRawMany<{ id: number }>();
+    if(page.length === 0) {
+      return { rows: [], count: Number(count) };
+    }
+    const qb = this.getFilteredQueryBuilder(query, true)
+      .addSelect('enrollment.hasPaper')
+      .andWhere('user.id IN (:...pageIds)', { pageIds: page.map(({ id }) => id) });
+    if(query.detailed) {
+      qb.addSelect(TEACHER_COUNTERS.map(counter => `user.${counter}`));
+    }
+    const usersById = indexArray(await qb.getMany(), user => user.id);
+    return { rows: page.map(({ id }) => usersById[id]), count: Number(count) };
+  }
+
+  private getFilteredQueryBuilder(query: UserQueryDto, selectEnrollments: boolean): SelectQueryBuilder<User> {
+    const qb = this.usersRepository.createQueryBuilder('user');
+
+    const enrollmentConditions = ['enrollment.graduatedAt IS NULL'];
+    if(query.studyProgramId) enrollmentConditions.push('enrollment.studyProgramId = :studyProgramId');
+    if(query.groupName) enrollmentConditions.push('enrollment.groupName = :groupName');
+    if(query.promotionYear) enrollmentConditions.push('enrollment.promotionYear = :promotionYear');
+    if(query.domainId) {
+      enrollmentConditions.push('enrollment.studyProgramId IN (SELECT id FROM study_programs WHERE domainId = :domainId)');
+    }
+    // Students are listed for their active enrollments, so graduates are left out
+    const requiresEnrollment = query.role === UserType.Student || enrollmentConditions.length > 1;
+    const joinCondition = enrollmentConditions.join(' AND ');
+    if(requiresEnrollment) {
+      qb.innerJoin('user.enrollments', 'enrollment', joinCondition);
+    } else {
+      qb.leftJoin('user.enrollments', 'enrollment', joinCondition);
+    }
+    qb.leftJoin('enrollment.studyProgram', 'studyProgram').leftJoin('studyProgram.domain', 'domain');
+    if(selectEnrollments) {
+      qb.addSelect(['enrollment', 'studyProgram', 'domain']);
+    }
+    qb.setParameters({
+      studyProgramId: query.studyProgramId,
+      groupName: query.groupName,
+      promotionYear: query.promotionYear,
+      domainId: query.domainId,
+    });
+
+    qb.where('user.disabledAt IS NULL');
+    if(query.role) {
+      qb.andWhere(hasRoleCondition('user', query.role));
+    }
+    (['lastName', 'firstName', 'email'] as const).forEach(field => {
+      if(query[field]) {
+        qb.andWhere(`user.${field} LIKE :${field}`, { [field]: `%${query[field]}%` });
+      }
+    });
+    if(query.search) {
+      this.addSearch(qb, query.search, true);
+    }
+    if(query.onlyMissingPlagiarismReports) {
+      qb.andWhere(`(${teacherCounterQueries.submittedPaperCount('user.id')}) > (${teacherCounterQueries.plagiarismReportCount('user.id')})`);
+    }
+    return qb;
+  }
+
+  private addSearch(qb: SelectQueryBuilder<User>, search: string, includeEmail: boolean) {
+    qb.andWhere(new Brackets(where => {
+      where
+        .where(`CONCAT(user.firstName, ' ', user.lastName) LIKE :search`)
+        .orWhere(`CONCAT(user.lastName, ' ', user.firstName) LIKE :search`);
+      if(includeEmail) {
+        where.orWhere('user.email LIKE :search');
+      }
+    })).setParameter('search', `%${search}%`);
+  }
+
+  private getSortExpression(sortBy: UserSortField): string {
+    switch(sortBy) {
+      case 'groupName':
+      case 'promotionYear':
+        return `MIN(enrollment.${sortBy})`;
+      case 'domain':
+        return 'MIN(domain.name)';
+      case 'id':
+      case 'firstName':
+      case 'lastName':
+      case 'cnp':
+      case 'email':
+        return `user.${sortBy}`;
+      default:
+        return `(${teacherCounterQueries[sortBy satisfies TeacherCounter]('user.id')})`;
+    }
+  }
+
+  /** Finds users by name. Only returns what is needed to pick one. */
+  async lookup(query: UserLookupQueryDto): Promise<Paginated<UserLookupResult>> {
+    const qb = this.usersRepository.createQueryBuilder('user')
+      .where(hasRoleCondition('user', query.role));
+    if(query.ids) {
+      qb.andWhere('user.id IN (:...ids)', { ids: query.ids.length > 0 ? query.ids : [0] });
+    } else {
+      // A user that was already picked can still be looked up by ID
+      qb.andWhere('user.disabledAt IS NULL');
+    }
+    if(query.search) {
+      this.addSearch(qb, query.search, false);
+    }
+    const [users, count] = await qb
+      .orderBy('user.lastName').addOrderBy('user.firstName').addOrderBy('user.id')
+      .take(query.limit).skip(query.offset)
+      .getManyAndCount();
+    return {
+      rows: users.map(({ id, title, firstName, lastName, fullName }) => ({ id, title, firstName, lastName, fullName })),
+      count,
+    };
+  }
+
+  /** Finds a user with all their enrollments and, for teachers, their counters. */
+  async findOneDetailed(id: number): Promise<User> {
+    const qb = this.usersRepository.createQueryBuilder('user')
+      .leftJoinAndSelect('user.profile', 'profile')
+      .leftJoinAndSelect('user.enrollments', 'enrollment')
+      .leftJoinAndSelect('enrollment.studyProgram', 'studyProgram')
+      .leftJoinAndSelect('studyProgram.domain', 'domain')
+      .leftJoinAndSelect('enrollment.paper', 'paper')
+      .where('user.id = :id', { id });
+    const user = await qb.getOne();
+    if(!user) {
+      throw new NotFoundException(translate('errors.users.notFound'));
+    }
+    if(user.roles.includes(UserType.Teacher)) {
+      const counters = await this.usersRepository.createQueryBuilder('user')
+        .select(['user.id', ...TEACHER_COUNTERS.map(counter => `user.${counter}`)])
+        .where('user.id = :id', { id })
+        .getOneOrFail();
+      TEACHER_COUNTERS.forEach(counter => user[counter] = counters[counter]);
+    }
+    return user;
+  }
+
+  async findOneWithRole(id: number, role: UserType): Promise<User> {
+    const user = await this.usersRepository.findOneBy({ id, roles: HasRole(role), disabledAt: IsNull() });
+    if(!user) {
+      throw new NotFoundException(translate('errors.users.notFound'));
+    }
+    return user;
+  }
+
+  async findAllByIdsWithRole(ids: number[], role: UserType): Promise<User[]> {
+    const users = await this.usersRepository.findBy({ id: In(ids), roles: HasRole(role), disabledAt: IsNull() });
+    if(users.length !== ids.length) {
+      throw new NotFoundException(translate('errors.users.someNotFound'));
+    }
+    return users;
   }
 
   async findOne(id: number): Promise<User> {
@@ -56,23 +221,136 @@ export class UsersService {
     return user;
   }
 
+  /** Finds the account that can sign in with an email address. Disabled accounts are ignored. */
   async findOneByEmailNullable(email: string, manager?: EntityManager): Promise<User | null> {
-    const users = await this.findAllByEmail(email, manager);
-    return users.find(u => u.password !== null) || users[0] || null;
-  }
-
-  async findAllByEmail(email: string, manager?: EntityManager): Promise<User[]> {
+    if(!email) {
+      // TypeORM ignores undefined conditions, so this would match any user
+      return null;
+    }
     manager = manager || this.dataSource.manager;
-    return manager.find(User, { 
-      where: { email },
-      relations: this.defaultRelations
+    return manager.findOne(User, {
+      where: { email, disabledAt: IsNull() },
+      relations: this.defaultRelations,
     });
   }
 
-  async checkEmailExists(email: string, userId?: number): Promise<void> {
-    const user = await this.findOneByEmailNullable(email);
+  /** Checks that an email address can be given to an existing user. */
+  async checkEmailExists(email: string, userId: number): Promise<void> {
+    const user = await this.usersRepository.findOneBy({ email });
     if(user && user.id !== userId) {
       throw new BadRequestException(translate('errors.users.emailExists'));
+    }
+  }
+
+  /**
+   * Creates a user with staff roles, an enrollment, or both, and sends them an activation email.
+   * Accounts are never deleted, so if a disabled one has the same email address it is enabled again.
+   * It has to be activated like a new account.
+   */
+  async create({ roles: staffRoles = [], enrollment, ...details }: CreateUserDto, requestUser?: RequestUser): Promise<User> {
+    if(staffRoles.length > 0) {
+      this.checkIsAdmin(requestUser);
+    } else if(!enrollment) {
+      throw new BadRequestException(translate('errors.users.roleOrEnrollmentRequired'));
+    }
+    const user = await this.dataSource.transaction(async manager => {
+      const existingUser = await manager.findOne(User, { where: { email: details.email }, relations: { enrollments: true } });
+      if(existingUser && !existingUser.disabledAt) {
+        throw new BadRequestException(translate('errors.users.emailExists'));
+      }
+      if(existingUser?.identityId) {
+        // It was disabled because the FMI Identity account is gone
+        throw new BadRequestException(translate('errors.users.managedByIdentity'));
+      }
+      const isStudent = !!enrollment || !!existingUser?.enrollments.length;
+      const { enrollments: _, ...existingDetails } = existingUser || {};
+      const user = await manager.save(manager.create(User, {
+        ...existingDetails,
+        ...omitBy(details, isUndefined),
+        roles: this.getRoles(staffRoles, isStudent),
+        validated: this.isValidatedByDefault(staffRoles),
+        passwordHash: null,
+        disabledAt: null,
+      }));
+      await this.loggerService.log({ name: LogName.UserCreated, userId: user.id, meta: { payload: { ...details, roles: staffRoles } } }, { user: requestUser, manager });
+      if(enrollment) {
+        await this.enrollmentsService.create(user.id, enrollment, requestUser, manager);
+      }
+      await this.sendActivationEmail(user, manager);
+      return user;
+    });
+    return this.findOneDetailed(user.id);
+  }
+
+  /** The details of users linked to FMI Identity are managed there, so only their staff roles can change. */
+  async update(id: number, { roles: staffRoles, ...details }: UpdateUserDto, requestUser?: RequestUser): Promise<{ result: User; documentsGenerated: boolean; }> {
+    const user = await this.findOneDetailed(id);
+    const changes = omitBy(details, (value, key) => value === undefined || value === user[key as keyof User]) as Partial<User>;
+    const hasChanges = Object.keys(changes).length > 0;
+    if(staffRoles) {
+      this.checkIsAdmin(requestUser);
+    }
+    if(hasChanges) {
+      if(user.identityId) {
+        throw new BadRequestException(translate('errors.users.managedByIdentity'));
+      }
+      this.checkCanEditDetails(user, requestUser);
+      if(user.enrollments.some(enrollment => this.enrollmentsService.isLocked(enrollment))) {
+        throw new BadRequestException(translate('errors.enrollments.validatedPaperReadOnly'));
+      }
+    }
+    if(changes.email) {
+      await this.checkEmailExists(changes.email, id);
+    }
+    if(staffRoles) {
+      changes.roles = this.getRoles(staffRoles, user.roles.includes(UserType.Student));
+      changes.validated = user.validated || this.isValidatedByDefault(staffRoles);
+    }
+    if(Object.keys(changes).length > 0) {
+      await this.dataSource.transaction(async manager => {
+        await manager.update(User, id, changes);
+        await this.loggerService.log({ name: LogName.UserUpdated, userId: id, meta: { payload: { ...details, roles: staffRoles } } }, { user: requestUser, manager });
+      });
+    }
+    const documentsGenerated = hasChanges && await this.enrollmentsService.refreshDocuments(user.enrollments);
+    return { result: await this.findOneDetailed(id), documentsGenerated };
+  }
+
+  private getRoles(staffRoles: StaffRole[], isStudent: boolean): UserType[] {
+    return isStudent ? [...staffRoles, UserType.Student] : [...staffRoles];
+  }
+
+  /** Teachers have to confirm their account, other staff members do not. */
+  private isValidatedByDefault(staffRoles: StaffRole[]): boolean {
+    return staffRoles.includes(UserType.Admin) || staffRoles.includes(UserType.Secretary);
+  }
+
+  private checkIsAdmin(requestUser?: RequestUser) {
+    if(requestUser && requestUser.type !== UserType.Admin) {
+      throw new ForbiddenException();
+    }
+  }
+
+  /** Secretaries manage students. They have no access to the other users. */
+  checkCanManage(user: User, requestUser: RequestUser) {
+    if(requestUser.type !== UserType.Admin && !user.roles.includes(UserType.Student)) {
+      throw new ForbiddenException();
+    }
+  }
+
+  /**
+   * Only administrators can edit staff members, even if they are also students. Otherwise, a secretary
+   * could take over an account by changing its email address and resetting the password.
+   */
+  canEditDetails(user: User, requestUser?: RequestUser): boolean {
+    return !requestUser || requestUser.type === UserType.Admin || (
+      requestUser.type === UserType.Secretary && user.roles.includes(UserType.Student) && !user.roles.some(isStaffRole)
+    );
+  }
+
+  private checkCanEditDetails(user: User, requestUser?: RequestUser) {
+    if(!this.canEditDetails(user, requestUser)) {
+      throw new ForbiddenException(translate('errors.users.staffDetailsReadOnly'));
     }
   }
 
@@ -90,73 +368,35 @@ export class UsersService {
     });
   }
 
-  async validate(id: number, dto: ValidateUserDto): Promise<User> {
-    const user = await this.findOne(id);
-    if(user.validated) {
-      return user;
-    }
-    user.validated = true;
-    if(isStudent(user)) {
-      user.topics = await this.topicsService.findByIds(dto.topicIds || []);
-      if(user.topics.length === 0) {
+  /** Staff confirm their account once, students confirm each enrollment and choose its topics. */
+  async validate(requestUser: RequestUser, dto: ValidateUserDto): Promise<User> {
+    const user = await this.findOne(requestUser.id);
+    if(requestUser.type === UserType.Student) {
+      const enrollment = user.enrollments.find(enrollment => enrollment.id === requestUser.enrollmentId);
+      if(!enrollment) {
+        throw new NotFoundException();
+      }
+      if(enrollment.validated) {
+        return user;
+      }
+      const topics = await this.topicsService.findByIds(dto.topicIds || []);
+      if(topics.length === 0) {
         throw new BadRequestException(translate('errors.users.topicRequired'));
       }
-    }
-    return this.dataSource.transaction(async manager => {
-      await this.loggerService.log({ name: LogName.UserValidated, userId: user.id }, { user, manager });
-      return manager.save(user);
-    });
-  }
-
-  async findExtraDataByUserId(userId: number): Promise<UserExtraData | null> {
-    const extraData = await this.userExtraDataRepository.findOne({ where: { userId } });
-    return extraData;
-  }
-
-  async updateExtraData(userId: number, dto: UserExtraDataDto, requestUser: User): Promise<{ result: UserExtraData; documentsGenerated: boolean; }> {
-    const user = await this.findOne(userId);
-    if(!isStudent(user)) {
-      throw new BadRequestException(translate('errors.users.notStudent'));
-    }
-    if(user.paper?.isValid !== null) {
-      throw new BadRequestException(translate('errors.users.extraDataReadOnly'));
-    }
-    if(isStudent(requestUser) && !await this.sessionSettingsService.canUploadSecretaryFiles()) {
-      if(user.paper) {
-        // As a last resort, check if there are reupload requests for the sign_up_form and liquidation_form documents
-        const requests = await this.dataSource.getRepository(DocumentReuploadRequest).find({
-          where: { paperId: user.paper.id, documentName: In(['sign_up_form', 'liquidation_form']) },
-        });
-        const documentNamesWithActiveRequests = new Set(requests.filter(r => r.isActive()).map(r => r.documentName));
-        if(!documentNamesWithActiveRequests.has('sign_up_form') && !documentNamesWithActiveRequests.has('liquidation_form')) {
-          throw new BadRequestException(translate('errors.users.extraDataOutsideModificationPeriod'));
-        }
-      } else {
-        throw new BadRequestException(translate('errors.users.extraDataOutsideModificationPeriod'));
+      await this.dataSource.transaction(async manager => {
+        await this.loggerService.log({ name: LogName.UserValidated, userId: user.id, meta: { enrollmentId: enrollment.id } }, { user: requestUser, manager });
+        await manager.save(manager.create(Enrollment, { id: enrollment.id, validated: true, topics }));
+      });
+    } else {
+      if(user.validated) {
+        return user;
       }
+      await this.dataSource.transaction(async manager => {
+        await this.loggerService.log({ name: LogName.UserValidated, userId: user.id }, { user: requestUser, manager });
+        await manager.update(User, user.id, { validated: true });
+      });
     }
-    const existingExtraData = await this.findExtraDataByUserId(userId);
-    const extraData = this.userExtraDataRepository.create({ ...dto, user, userId: user.id });
-    await this.dataSource.transaction(async manager => {
-      await manager.save(extraData);
-      await this.loggerService.log(
-        { 
-          name: existingExtraData ? LogName.UserExtraDataUpdated : LogName.UserExtraDataCreated,
-          userId: user.id,
-          userExtraDataId: user.id,
-          meta: { 
-            payload: dto,
-            changedFields: existingExtraData ? deepDiff(instanceToPlain(existingExtraData), instanceToPlain(extraData)) : null,
-          }
-        },
-        { user: requestUser, manager }
-      );
-    });
-    let documentsGenerated = false;
-    if(user.paper) {
-      await this.requiredDocumentsService.updateRequiredDocumentsForPaper(user.paper.id);
-      documentsGenerated = (await this.documentsService.generatePaperDocuments(user.paper.id)).length > 0;
-    }
-    return { result: extraData, documentsGenerated };
+    return this.findOne(user.id);
   }
+
 }

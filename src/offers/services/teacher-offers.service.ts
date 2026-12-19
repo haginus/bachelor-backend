@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
-import { Student, Teacher } from "../../users/entities/user.entity";
+import { User } from "../../users/entities/user.entity";
+import { EnrollmentsService } from "../../users/services/enrollments.service";
 import { DataSource } from "typeorm";
 import { TeacherOffersQueryDto } from "../dto/teacher-offers-query.dto";
 import { plainToInstance } from "class-transformer";
@@ -11,20 +12,23 @@ export class TeacherOffersService {
 
   constructor(
     private readonly dataSource: DataSource,
+    private readonly enrollmentsService: EnrollmentsService,
   ) {}
 
-  async findTeacherOffers(student: Student, query: TeacherOffersQueryDto): Promise<TeacherOfferDto[]> {
-    let qb = this.dataSource.createQueryBuilder(Teacher, 'teacher')
+  async findTeacherOffers(enrollmentId: number, query: TeacherOffersQueryDto): Promise<TeacherOfferDto[]> {
+    const enrollment = await this.enrollmentsService.findOne(enrollmentId);
+    let qb = this.dataSource.createQueryBuilder(User, 'teacher')
       .leftJoinAndSelect('teacher.offers', 'offer')
       .leftJoinAndSelect('offer.topics', 'topics')
       .leftJoinAndSelect('teacher.profile', 'profile')
-      .where('offer.domainId = :domainId', { domainId: student.specialization.domain.id });
+      .where('offer.domainId = :domainId', { domainId: enrollment.studyProgram.domain.id })
+      .andWhere('teacher.disabledAt IS NULL');
     
     if(query?.isSuggested) {
       const topicIds = await this.dataSource.createQueryBuilder()
-        .select('st.topicId', 'topicId')
-        .from('student_topics', 'st')
-        .where('st.userId = :studentId', { studentId: student.id })
+        .select('et.topicId', 'topicId')
+        .from('enrollment_topics', 'et')
+        .where('et.enrollmentId = :enrollmentId', { enrollmentId })
         .getRawMany<{ topicId: number }>();
       
       query.topicIds = topicIds.map(t => t.topicId);
@@ -50,11 +54,11 @@ export class TeacherOffersService {
     const teacherOffers = plainToInstance(TeacherOfferDto, await qb.getMany(), { excludeExtraneousValues: true });
     const studentApplications = await this.dataSource.createQueryBuilder(Application, 'application')
       .select('application.offerId', 'offerId')
-      .where('application.studentId = :studentId', { studentId: student.id })
+      .where('application.enrollmentId = :enrollmentId', { enrollmentId })
       .getRawMany<{ offerId: number }>();
-    const studentApplicationsSet = new Set(studentApplications.map(a => a.offerId));
+    const appliedOfferIds = new Set(studentApplications.map(a => a.offerId));
     teacherOffers.flatMap(t => t.offers).forEach(offer => {
-      offer.hasApplied = studentApplicationsSet.has(offer.id);
+      offer.hasApplied = appliedOfferIds.has(offer.id);
     });
     return teacherOffers;
 

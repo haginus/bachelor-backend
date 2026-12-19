@@ -7,7 +7,7 @@ import { PapersService } from "./papers.service";
 import { MailService } from "../../mail/mail.service";
 import { LoggerService } from "../../common/services/logger.service";
 import { LogName } from "../../lib/enums/log-name.enum";
-import { User } from "../../users/entities/user.entity";
+import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { translate } from '../../i18n/translate';
 
 @Injectable()
@@ -29,7 +29,7 @@ export class DocumentReuploadRequestsService {
     return request;
   }
 
-  async bulkCreate(dto: DocumentReuploadRequestBulkCreateDto, user?: User): Promise<DocumentReuploadRequest[]> {
+  async bulkCreate(dto: DocumentReuploadRequestBulkCreateDto, user?: RequestUser): Promise<DocumentReuploadRequest[]> {
     const paper = await this.papersService.findOne(dto.paperId);
     if(paper.isValid !== null) {
       throw new BadRequestException(translate('errors.documentReuploads.paperAlreadyValidated'));
@@ -57,7 +57,7 @@ export class DocumentReuploadRequestsService {
     });
   }
 
-  async cancel(id: number, user?: User): Promise<void> {
+  async cancel(id: number, user?: RequestUser): Promise<void> {
     const request = await this.findOne(id);
     await this.dataSource.transaction(async manager => {
       await manager.softRemove(request);

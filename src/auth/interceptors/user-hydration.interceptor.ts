@@ -28,10 +28,13 @@ export class UserHydrationInterceptor implements NestInterceptor {
       return next.handle();
     }
 
-    request.user = await this.usersService.findOne(payload.id);
+    const user = await this.usersService.findOne(payload.id);
+    user.type = payload.type;
+    user.enrollmentId = payload.enrollmentId;
     if(payload._impersonatedBy) {
-      request.user._impersonatedBy = payload._impersonatedBy;
+      user._impersonatedBy = payload._impersonatedBy;
     }
+    request.user = user;
     return next.handle();
   }
 }

@@ -11,7 +11,7 @@ interface EmailProps {
 
 export default function PaperCreated({ paper, url }: EmailProps) {
   return (
-    <MailScreen heading={`Salutare, ${paper.student.firstName} ${paper.student.lastName}!`}>
+    <MailScreen heading={`Salutare, ${paper.enrollment.user.firstName} ${paper.enrollment.user.lastName}!`}>
       <Text style={styles.paragraph}>
         Profesorul {paper.teacher.firstName} {paper.teacher.lastName} s-a asociat cu dvs. adăugând 
         lucrarea cu titlul „{paper.title}”.

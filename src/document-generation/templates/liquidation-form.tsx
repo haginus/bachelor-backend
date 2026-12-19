@@ -3,6 +3,7 @@ import { Page, Text, Document, StyleSheet } from '@react-pdf/renderer';
 import { FormHeader } from '../components/form-header';
 import { globalStyles } from '../global-styles';
 import { DOMAIN_TYPES, PAPER_TYPES } from '../constants';
+import { getCountryName } from '../utils';
 import { DateAndSignature } from '../components/date-and-signature';
 import { GdprPage } from '../components/gdpr-page';
 import { PageCount } from '../components/page-count';
@@ -18,34 +19,36 @@ const styles = StyleSheet.create({
   },
 });
 
-export function LiquidationForm({ student, paper, sessionSettings, signatureSample }: StudentDocumentGenerationProps) {
+export function LiquidationForm({ enrollment, paper, sessionSettings, signatureSample }: StudentDocumentGenerationProps) {
+  const { user, studyProgram } = enrollment;
+  const { address, placeOfBirth } = user;
   return (
-    <Document title={`Formular de lichidare - ${student.lastName} ${student.firstName}`}>
+    <Document title={`Formular de lichidare - ${user.lastName} ${user.firstName}`}>
       <Page size="A4" style={globalStyles.page}>
         <PageCount />
-        <FormHeader student={student} />
+        <FormHeader enrollment={enrollment} />
         <Text style={{ textAlign: 'center', fontSize: 16, fontWeight: 'bold', marginBottom: '0.5cm' }}>
           Domnule rector,
         </Text>
         <Text>
-          Subsemnatul (a) {student.lastName} {student.firstName}, născut(ă) în{' '}
-          {new Date(student.extraData.dateOfBirth).toLocaleDateString('ro-RO')} în localitatea {student.extraData.placeOfBirthLocality},
-          județul/sectorul {student.extraData.placeOfBirthCounty}, țara {student.extraData.placeOfBirthCountry},
-          având codul numeric personal {student.CNP || '-'}, absolvent(ă) de studii universitare de{' '}
-          {DOMAIN_TYPES[student.specialization.domain.type]}, programul de studii {student.specialization.name},
+          Subsemnatul (a) {user.lastName} {user.firstName}, născut(ă) în{' '}
+          {new Date(user.dateOfBirth!).toLocaleDateString('ro-RO')} în localitatea {placeOfBirth.locality},
+          județul/sectorul {placeOfBirth.region || '-'}, țara {getCountryName(placeOfBirth.country)},
+          având codul numeric personal {user.cnp || '-'}, absolvent(ă) de studii universitare de{' '}
+          {DOMAIN_TYPES[studyProgram.domain.type]}, programul de studii {studyProgram.name},
           cu examen de {PAPER_TYPES[paper.type]} promovat în sesiunea{' '}
           {sessionSettings.sessionName.toLocaleUpperCase()}, 
           vă rog să binevoiți a-mi aproba eliberarea diplomei de studii.
         </Text>
         <Text style={{ marginTop: 10 }}>
-          Domiciliez în localitatea {student.extraData.address.locality}, sector/județ {student.extraData.address.county},
-          strada {student.extraData.address.street}, numărul {student.extraData.address.streetNumber},
+          Domiciliez în localitatea {address.locality}, sector/județ {address.region || '-'},
+          strada {address.street}, numărul {address.number || '-'},
           {
-            student.extraData.address.building 
-              ? ` bloc ${student.extraData.address.building}, scara ${student.extraData.address.stair || '-'}, etaj ${student.extraData.address.floor || '-'}, apartament ${student.extraData.address.apartment || '-'},`
+            address.building 
+              ? ` bloc ${address.building}, scara ${address.stair || '-'}, etaj ${address.floor || '-'}, apartament ${address.apartment || '-'},`
               : ''
           }
-          {' '}telefon {student.extraData.mobilePhone}, e-mail {student.extraData.personalEmail}.
+          {' '}telefon {user.mobile || '-'}, e-mail {user.personalEmail || '-'}.
         </Text>
         <DateAndSignature date={new Date()} signatureSample={signatureSample} />
         <Text style={{ textAlign: 'center', fontSize: 12, fontWeight: 'bold', marginVertical: '1cm' }}>

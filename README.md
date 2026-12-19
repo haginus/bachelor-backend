@@ -81,6 +81,118 @@ module augmentation, matching FMI Identity. `postinstall` applies it with
 `patch-package --error-on-fail`; installations that disable scripts must run
 `npm run postinstall` before building. Docker copies the patch before installing packages.
 
+## Users and enrollments
+
+The model follows FMI Identity. A row in `users` is a person, identified by a unique email
+address, with any number of `roles`. Each former student row is now a row in `enrollments`, which
+holds the academic data; papers, submissions and applications belong to an enrollment.
+`identityId` links users, enrollments, study programs and domains to FMI Identity and stays empty
+until they are linked.
+
+A session acts in one *area*: a staff role, or one enrollment. The access token carries it as
+`type` and `enrollmentId`. Everyone can sign in: users with a single area enter it directly, the
+others start without one (`type` is `null`). `GET /auth/areas` lists the available areas and
+`POST /auth/switch` (`{ type, enrollmentId }`) enters one. Without an area, every endpoint is
+refused unless it is public or marked with `@AllowWithoutArea()`.
+
+`/users` manages everyone. Administrators have full access. Secretaries manage students only: they
+list them with `?role=student`, and they cannot edit the personal details of staff members, even if
+these are also students. Teachers can search for students during the allocation period.
+
+| Endpoint | |
+| --- | --- |
+| `GET /users` | Paginated list with the active enrollments of each user. `role` and enrollment filters. |
+| `GET /users/lookup?role=teacher` | IDs and names only, to pick a teacher. |
+| `GET /users/:id` | All enrollments and, for teachers, their counters. |
+| `POST /users` | Personal details with staff `roles`, an `enrollment`, or both. |
+| `PUT /users/:id` | Personal details and, for administrators, staff `roles`. |
+| `POST /users/:id/enrollments`, `PUT /users/:id/enrollments/:enrollmentId` | Enrollments. |
+| `PUT /users/:id/enrollments/:enrollmentId/general-average` | Overall average, also for linked users. |
+| `POST /users/import`, `GET /users/import/specification` | CSV import for `role` `student` or `teacher`. |
+
+Users linked to FMI Identity (`identityId` is set) are managed there. Their details and enrollments
+are read-only here, including for CSV imports. Only two things can change: their staff `roles`, by
+administrators, and the overall average of an enrollment, which FMI Identity does not store.
+
+The `student` role is never set directly: it is added with the first enrollment.
+
+Users are never deleted. Clearing the `roles` of a staff member removes their access. `disabledAt` blocks an account, and creating a user with the email
+address of a disabled account enables it again. When a new session begins, the enrollments of the
+students that passed get a `graduatedAt` date instead of being deleted.
+
+Personal details cannot be edited in this app. `POST /papers/:id/generate-documents` creates the
+registration documents from them and reports the ones that are missing.
+
+The sudo password is currently **not checked**: sudo endpoints accept any administrator.
+
+### Migrating to this model
+
+`IdentityUsers1797700000000` merges the users that share an email address and starts a fresh
+session: it **deletes** offers, applications, documents, submissions, grades, committees, logs and
+additional student details, as well as the papers of the students that passed. It cannot be
+reverted.
+
+1. Stop the app and back up the database and the `storage` directory.
+2. Run `npm run migration:run`. The data is checked first; if some users have to be corrected, the
+   migration lists their IDs and changes nothing.
+3. Delete the files in `storage/documents`. They are not referenced anymore and contain personal
+   data, such as copies of identity cards. Keep `storage/signature-samples`.
+
+Everyone has to sign in again afterwards.
+
+## FMI Identity
+
+Users can sign in with FMI Identity, and their data is copied from there. This uses the
+`@fmi-identity/sdk` package and is turned off until it is configured; signing in with a password
+works either way.
+
+### Setting it up
+
+1. In FMI Identity, add an OAuth client:
+   - **Redirect URI:** `<FRONTEND_URL>/callbacks/fmi-identity`
+   - **Delegated scopes:** `openid`, `profile.basic.read`
+   - **Application scopes:** `domains.read`, `users.basic.read`, `users.contact.read`,
+     `users.legal.read`, `users.enrollments.read`
+   - **Confidential**, with PKCE required
+   - **Webhook:** every `user.*` and `domain.*` event, sent to `/webhooks/fmi-identity` of this API. Behind the
+     frontend's proxy, that is `<FRONTEND_URL>/api/webhooks/fmi-identity`.
+2. Set `FMI_IDENTITY_CLIENT_ID`, `FMI_IDENTITY_CLIENT_SECRET` and `FMI_IDENTITY_WEBHOOK_SECRET`
+   (the `whsec_...` value) in `.env.local`. To use a local server, also set
+   `FMI_IDENTITY_AUTHORITY=http://localhost:4201`, and `WEBHOOK_ALLOW_PRIVATE_NETWORK=true` in the
+   FMI Identity API.
+3. Run `npm run sync-identity -- --dry-run` to see what would be linked, without saving anything.
+   Rename the domains and study programs that should be linked but are listed as added. A dry run
+   blocks other changes to the same records until it finishes, so run it when the app is not busy.
+4. Run `npm run sync-identity`, then choose the paper type of the new domains in the app.
+
+### How data is kept up to date
+
+- **Sign-in:** the user is read again and receives their FMI Identity roles. This is the only time
+  when the administrator and secretary roles are granted.
+- **Webhooks:** a message only announces a change. The current data is then read from FMI Identity,
+  so messages can be repeated, delayed or incomplete.
+- **Every night at 03:00:** everything is synchronized. FMI Identity does not announce study group
+  changes, so these arrive here. `npm run sync-identity` does the same at any time.
+
+One change is read and saved at a time (`IdentityLockService`), so older data never replaces newer data.
+
+### Rules
+
+- **Linking:** an existing account is linked if it has the same email address, or else the same CNP.
+  If the details match different people, nothing is linked and the conflict is reported. Domains and
+  study programs are linked by name, ignoring case and diacritics. Enrollments are linked by study
+  program and enrollment number, or to the only active enrollment in the study program.
+- **Missing details:** an empty field in FMI Identity does not erase the value stored here.
+- **Roles:** none is removed automatically. A role removed here comes back if the person still has
+  it in FMI Identity.
+- **Removed enrollments** are archived, unless they have a paper.
+- **Deleted users** are disabled and keep their data. A synchronization that would disable more than
+  20% of the linked users stops instead.
+- **Documents** are not generated again when details change. Students and the secretary's office can
+  do that from the app.
+- **Linked domains** can only have their paper type, written exam, catalog names and secretaries
+  changed here.
+
 ## Docker integration
 This app contains a docker-compose file that allows setting up a network that includes the backend app and a MySQL database server.
 

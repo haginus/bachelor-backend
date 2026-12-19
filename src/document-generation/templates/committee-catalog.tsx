@@ -4,7 +4,7 @@ import { globalStyles } from "../global-styles";
 import { Cell as _Cell, HeaderCell as _HeaderCell, Row } from "../components/table";
 import { DOMAIN_TYPES, PAPER_TYPES } from "../constants";
 import { CommitteeCatalogFooter } from "../components/committee-catalog-footer";
-import { flattenStyles, getSpecializationName, gradeAverageString } from "../utils";
+import { flattenStyles, getCatalogName, getStudyProgramName, gradeAverageString } from "../utils";
 import { Committee } from "../../grading/entities/committee.entity";
 import { Paper } from "../../papers/entities/paper.entity";
 import { SessionSettings } from "../../common/entities/session-settings.entity";
@@ -63,8 +63,8 @@ export function CommitteeCatalog({ committee, paperGroups, sessionSettings }: Co
           const leftSpace = rowWidth - numberingColumnWidth - averageWidth - (gradeWidth * 2 * gradingMembers.length);
 
           const referencePaper = papers[0];
-          const referenceStudent = referencePaper.student;
-          const studyYears = referenceStudent.specialization.studyYears;
+          const referenceEnrollment = referencePaper.enrollment;
+          const studyYears = referenceEnrollment.studyProgram.studyYears;
           const paperTypeString = PAPER_TYPES[referencePaper.type];
           return (
             <View key={index} break={index > 0}>
@@ -72,12 +72,12 @@ export function CommitteeCatalog({ committee, paperGroups, sessionSettings }: Co
                 <View style={globalStyles.sectionColumn}>
                   <Text>UNIVERSITATEA DIN BUCUREȘTI</Text>
                   <Text>Facultatea de Matematică și Informatică</Text>
-                  <Text>Domeniul de {DOMAIN_TYPES[referenceStudent.specialization.domain.type]}: {referenceStudent.specialization.domain.name}</Text>
-                  <Text>Programul de studii/specializarea: {getSpecializationName(referenceStudent.specialization)}</Text>
+                  <Text>Domeniul de {DOMAIN_TYPES[referenceEnrollment.studyProgram.domain.type]}: {referenceEnrollment.studyProgram.domain.name}</Text>
+                  <Text>Programul de studii/specializarea: {getStudyProgramName(referenceEnrollment.studyProgram)}</Text>
                   <Text>Durata studiilor: {studyYears} ani ({studyYears * 2} semestre)</Text>
                   <Text>Număr credite: {60 * studyYears}</Text>
-                  <Text>Forma de învățământ: {referenceStudent.specialization.studyForm.toLocaleUpperCase()}</Text>
-                  <Text>Promoția: {referenceStudent.promotion}</Text>
+                  <Text>Forma de învățământ: {referenceEnrollment.studyProgram.studyForm.toLocaleUpperCase()}</Text>
+                  <Text>Promoția: {referenceEnrollment.promotionYear}</Text>
                 </View>
                 <View 
                   style={[
@@ -87,12 +87,12 @@ export function CommitteeCatalog({ committee, paperGroups, sessionSettings }: Co
                 >
                   <Text>Examen de {paperTypeString}</Text>
                   <Text>Sesiunea {sessionSettings.sessionName.toLocaleUpperCase()}</Text>
-                  <Text>Nr. credite: {referenceStudent.specialization.domain.hasWrittenExam ? 5 : 10}</Text>
+                  <Text>Nr. credite: {referenceEnrollment.studyProgram.domain.hasWrittenExam ? 5 : 10}</Text>
                 </View>
               </View>
               <Text style={{ fontSize: 18, fontWeight: 'bold', textAlign: 'center', marginBottom: 16 }}>
                 CATALOG EXAMEN DE {paperTypeString.toUpperCase()}
-                {'\n'}{referenceStudent.specialization.domain.hasWrittenExam ? 'Proba 2 – ' : ''}
+                {'\n'}{referenceEnrollment.studyProgram.domain.hasWrittenExam ? 'Proba 2 – ' : ''}
                 Prezentarea și susținerea lucrării de {paperTypeString}
               </Text>
               <View style={{ fontSize: 10 }}>
@@ -134,11 +134,7 @@ export function CommitteeCatalog({ committee, paperGroups, sessionSettings }: Co
                       <Cell value={index + 1 + '.'} width={numberingColumnWidth} borderLeft />
                       <Cell 
                         value={
-                          [
-                            paper.student.lastName,
-                            paper.student.extraData?.parentInitial,
-                            paper.student.firstName
-                          ].filter(Boolean).join(' ')
+                          getCatalogName(paper.enrollment.user)
                         }
                         width={leftSpace / 2}
                         style={{ justifyContent: 'flex-start' }}

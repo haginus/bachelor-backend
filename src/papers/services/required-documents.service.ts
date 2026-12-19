@@ -20,8 +20,8 @@ export class RequiredDocumentsService {
     const paper = await this.papersRepository.findOne({
       where: { id: paperId },
       relations: {
-        student: {
-          extraData: true,
+        enrollment: {
+          user: true,
         }
       }
     });

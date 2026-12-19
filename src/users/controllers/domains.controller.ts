@@ -6,7 +6,7 @@ import { DomainDto } from "../dto/domain.dto";
 import { Public } from "../../auth/decorators/public.decorator";
 import { OptionalJwtAuthGuard } from "../../auth/guards/optional-jwt-auth.guard";
 import { CurrentUser } from "../../auth/decorators/current-user.decorator";
-import { User } from "../entities/user.entity";
+import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 
 @Controller('domains')
 export class DomainsController {
@@ -18,7 +18,7 @@ export class DomainsController {
   @UseGuards(OptionalJwtAuthGuard)
   findAll(
     @Query('detailed', new ParseBoolPipe({ optional: true })) detailed: boolean = false,
-    @CurrentUser() user?: User,
+    @CurrentUser() user?: RequestUser,
   ) {
     if(detailed && (!user || (user.type !== UserType.Admin && user.type !== UserType.Secretary))) {
       throw new ForbiddenException();

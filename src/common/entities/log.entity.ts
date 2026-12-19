@@ -4,7 +4,6 @@ import { LogSeverity } from "../../lib/enums/log-severity.enum";
 import { DocumentReuploadRequest } from "../../papers/entities/document-reupload-request.entity";
 import { Document } from "../../papers/entities/document.entity";
 import { Paper } from "../../papers/entities/paper.entity";
-import { UserExtraData } from "../../users/entities/user-extra-data.entity";
 import { User } from "../../users/entities/user.entity";
 import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
 
@@ -36,9 +35,6 @@ export class Log {
   userId: number | null;
 
   @Column('int', { nullable: true })
-  userExtraDataId: number | null;
-
-  @Column('int', { nullable: true })
   submissionId: number | null;
 
   @Column('int', { nullable: true })
@@ -61,10 +57,6 @@ export class Log {
   @ManyToOne(() => User, { nullable: true, eager: true })
   @JoinColumn({ name: 'userId' })
   user: User | null;
-
-  @ManyToOne(() => UserExtraData, { nullable: true, eager: true })
-  @JoinColumn({ name: 'userExtraDataId' })
-  userExtraData: UserExtraData | null;
 
   @ManyToOne(() => Submission, { nullable: true, eager: true })
   @JoinColumn({ name: 'submissionId' })

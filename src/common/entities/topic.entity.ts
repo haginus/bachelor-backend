@@ -31,9 +31,9 @@ export class Topic {
 
   @VirtualColumn({
     query: (alias) => `
-      SELECT COUNT(st.userId)
-      FROM student_topics st
-      WHERE st.topicId = ${alias}.id
+      SELECT COUNT(et.enrollmentId)
+      FROM enrollment_topics et
+      WHERE et.topicId = ${alias}.id
     `,
     select: false,
   })

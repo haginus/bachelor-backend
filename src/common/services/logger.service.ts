@@ -1,8 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { DataSource, EntityManager } from "typeorm";
 import { Log } from "../entities/log.entity";
-import { JwtPayload } from "../../lib/interfaces/jwt-payload.interface";
-import { User } from "../../users/entities/user.entity";
+import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { LogSeverity } from "../../lib/enums/log-severity.enum";
 
 @Injectable()
@@ -27,5 +26,5 @@ type LogInput = Partial<Omit<Log, 'id' | 'timestamp' | 'byUserId' | 'impersonate
 };
 type LogOptions = {
   manager?: EntityManager;
-  user?: JwtPayload | User;
+  user?: RequestUser;
 };

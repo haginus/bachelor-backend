@@ -4,7 +4,7 @@ import { Submission } from "../entities/submission.entity";
 import { Brackets, DataSource, Repository } from "typeorm";
 import { SubmissionQueryDto } from "../dto/submission-query.dto";
 import { Paginated } from "../../lib/interfaces/paginated.interface";
-import { User } from "../../users/entities/user.entity";
+import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { UserType } from "../../lib/enums/user-type.enum";
 import { LoggerService } from "../../common/services/logger.service";
 import { LogName } from "../../lib/enums/log-name.enum";
@@ -23,10 +23,11 @@ export class SubmissionsService {
 
   private getQueryBuilder() {
     return this.submissionsRepository.createQueryBuilder('submission')
-      .leftJoinAndSelect('submission.student', 'student')
-      .leftJoinAndSelect('student.specialization', 'specialization')
-      .leftJoinAndSelect('specialization.domain', 'domain')
-      .leftJoinAndSelect('student.paper', 'paper')
+      .leftJoinAndSelect('submission.enrollment', 'enrollment')
+      .leftJoinAndSelect('enrollment.user', 'user')
+      .leftJoinAndSelect('enrollment.studyProgram', 'studyProgram')
+      .leftJoinAndSelect('studyProgram.domain', 'domain')
+      .leftJoinAndSelect('enrollment.paper', 'paper')
       .leftJoinAndSelect('submission.writtenExamGrade', 'writtenExamGrade')
   }
 
@@ -54,7 +55,7 @@ export class SubmissionsService {
     }
     if(query.studentName) {
       qb.andWhere(
-        `(CONCAT(student.firstName, ' ', student.lastName) LIKE :search OR CONCAT(student.lastName, ' ', student.firstName) LIKE :search)`,
+        `(CONCAT(user.firstName, ' ', user.lastName) LIKE :search OR CONCAT(user.lastName, ' ', user.firstName) LIKE :search)`,
         { search: `%${query.studentName}%` },
       );
     }
@@ -62,7 +63,7 @@ export class SubmissionsService {
     qb.take(query.limit).skip(query.offset);
     switch(query.sortBy) {
       case 'student.fullName':
-        qb.orderBy('student.lastName', query.sortDirection.toLocaleUpperCase() as any).addOrderBy('student.firstName', query.sortDirection.toLocaleUpperCase() as any);
+        qb.orderBy('user.lastName', query.sortDirection.toLocaleUpperCase() as any).addOrderBy('user.firstName', query.sortDirection.toLocaleUpperCase() as any);
         break;
       case 'student.domain.name':
         qb.orderBy('domain.name', query.sortDirection.toLocaleUpperCase() as any);
@@ -82,25 +83,25 @@ export class SubmissionsService {
     return { count, rows };
   }
 
-  async findOne(id: number, user?: User): Promise<Submission> {
+  async findOne(id: number, user?: RequestUser): Promise<Submission> {
     const qb = this.getQueryBuilder();
     qb.andWhere('submission.id = :id', { id });
     const submission = await qb.getOne();
     if(!submission) {
       throw new NotFoundException();
     }
-    if(user?.type === UserType.Student && submission.student.id !== user.id) {
+    if(user?.type === UserType.Student && submission.enrollmentId !== user.enrollmentId) {
       throw new ForbiddenException();
     }
-    if(user?.type === UserType.Teacher && submission.student.paper.teacherId !== user.id) {
+    if(user?.type === UserType.Teacher && submission.enrollment.paper.teacherId !== user.id) {
       throw new ForbiddenException();
     }
     return submission;
   }
 
-  async findOneByStudentId(studentId: number): Promise<Submission> {
+  async findOneByEnrollment(enrollmentId: number): Promise<Submission> {
     const qb = this.getQueryBuilder();
-    qb.andWhere('student.id = :studentId', { studentId });
+    qb.andWhere('enrollment.id = :enrollmentId', { enrollmentId });
     const submission = await qb.getOne();
     if(!submission) {
       throw new NotFoundException();
@@ -112,14 +113,14 @@ export class SubmissionsService {
     const qb = this.getQueryBuilder();
     qb.andWhere('submission.isSubmitted = 1');
     qb.andWhere('domain.hasWrittenExam = 1');
-    qb.addOrderBy('domain.name', 'ASC').addOrderBy('student.lastName', 'ASC').addOrderBy('student.firstName', 'ASC');
+    qb.addOrderBy('domain.name', 'ASC').addOrderBy('user.lastName', 'ASC').addOrderBy('user.firstName', 'ASC');
     const submissions = await qb.getMany();
     const header = ['ID înscriere', 'Număr matricol', 'Nume student', 'Domeniu', 'Notă inițială', 'Notă contestație'];
     const rows = submissions.map(s => [
       s.id,
-      s.student.identificationCode?.trim() || '',
-      `${s.student.fullName}`,
-      s.student.specialization.domain.name,
+      s.enrollment.enrollmentNumber.trim(),
+      `${s.enrollment.user.fullName}`,
+      s.enrollment.studyProgram.domain.name,
       s.writtenExamGrade ? s.writtenExamGrade.initialGrade : '',
       s.writtenExamGrade?.disputeGrade || '',
     ]);
@@ -129,10 +130,10 @@ export class SubmissionsService {
 
   async getStats(): Promise<{ totalWithWrittenExam: number; notGraded: number; initiallyGraded: number; disputed: number; disputeGraded: number; }> {
     const qb = this.submissionsRepository.createQueryBuilder('submission')
-      .leftJoin('submission.student', 'student')
-      .leftJoin('student.specialization', 'specialization')
-      .leftJoin('specialization.domain', 'domain')
-      .leftJoin('student.paper', 'paper')
+      .leftJoin('submission.enrollment', 'enrollment')
+      .leftJoin('enrollment.studyProgram', 'studyProgram')
+      .leftJoin('studyProgram.domain', 'domain')
+      .leftJoin('enrollment.paper', 'paper')
       .leftJoin('submission.writtenExamGrade', 'writtenExamGrade')
       .where('submission.isSubmitted = :isSubmitted', { isSubmitted: true })
       .andWhere('domain.hasWrittenExam = 1')
@@ -146,7 +147,7 @@ export class SubmissionsService {
     return stats;
   }
 
-  async submit(id: number, user?: User): Promise<Submission> {
+  async submit(id: number, user?: RequestUser): Promise<Submission> {
     if(user?.type === UserType.Teacher) {
       throw new ForbiddenException();
     }
@@ -155,10 +156,10 @@ export class SubmissionsService {
       throw new BadRequestException(translate('errors.submissions.alreadyRegistered'));
     }
     if(user?.type === UserType.Student) {
-      if(!await this.documentsService.exists(submission.student.paper.id, 'sign_up_form', 'signed')) {
+      if(!await this.documentsService.exists(submission.enrollment.paper.id, 'sign_up_form', 'signed')) {
         throw new BadRequestException(translate('errors.submissions.signedFormRequired'));
       }
-      if(!await this.documentsService.exists(submission.student.paper.id, 'paper')) {
+      if(!await this.documentsService.exists(submission.enrollment.paper.id, 'paper')) {
         throw new BadRequestException(translate('errors.submissions.thesisUploadRequired'));
       }
     }
@@ -167,14 +168,14 @@ export class SubmissionsService {
       const result = await manager.save(submission);
       await this.loggerService.log({
         name: LogName.SubmissionSubmitted,
-        userId: submission.student.id,
+        userId: submission.enrollment.userId,
         submissionId: submission.id,
       }, { user, manager });
       return result;
     });
   }
 
-  async unsubmit(id: number, user?: User): Promise<Submission> {
+  async unsubmit(id: number, user?: RequestUser): Promise<Submission> {
     const submission = await this.findOne(id, user);
     if(!submission.isSubmitted) {
       throw new BadRequestException(translate('errors.submissions.notRegistered'));
@@ -184,7 +185,7 @@ export class SubmissionsService {
       const result = await manager.save(submission);
       await this.loggerService.log({
         name: LogName.SubmissionUnsubmitted,
-        userId: submission.student.id,
+        userId: submission.enrollment.userId,
         submissionId: submission.id,
       }, { user, manager });
       return result;

@@ -10,7 +10,7 @@ import { Observable, map } from 'rxjs';
 import { DocumentCategory } from '../../lib/enums/document-category.enum';
 import { UserType } from '../../lib/enums/user-type.enum';
 import { Paper } from '../../papers/entities/paper.entity';
-import { User } from '../../users/entities/user.entity';
+import { RequestUser } from '../../lib/interfaces/jwt-payload.interface';
 
 export function PaperInterceptor(
   {
@@ -24,7 +24,7 @@ export function PaperInterceptor(
 
   class MixinInterceptor implements NestInterceptor {
     intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
-      const { user } = context.switchToHttp().getRequest() as { user: User };
+      const { user } = context.switchToHttp().getRequest() as { user: RequestUser };
 
       return next.handle().pipe(
         map((data) => {
@@ -42,7 +42,7 @@ export function PaperInterceptor(
       );
     }
 
-    private serializePaper(paper: Partial<Paper>, user: User): Partial<Paper> {
+    private serializePaper(paper: Partial<Paper>, user: RequestUser): Partial<Paper> {
       if(user.type === UserType.Teacher) {
         paper.requiredDocuments = paper.requiredDocuments?.filter(document => document.category === DocumentCategory.PaperFiles);
         paper.documents = paper.documents?.filter(document => document.category === DocumentCategory.PaperFiles);

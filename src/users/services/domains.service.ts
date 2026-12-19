@@ -3,9 +3,12 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { FindManyOptions, In, Repository } from "typeorm";
 import { Domain } from "../entities/domain.entity";
 import { DomainDto } from "../dto/domain.dto";
-import { Specialization } from "../entities/specialization.entity";
-import { SpecializationDto } from "../dto/specialization.dto";
-import { AdminsService } from "./admins.service";
+import { StudyProgram } from "../entities/study-program.entity";
+import { StudyProgramDto } from "../dto/study-program.dto";
+import { Enrollment } from "../entities/enrollment.entity";
+import { UsersService } from "./users.service";
+import { indexArray } from "../../lib/utils";
+import { UserType } from "../../lib/enums/user-type.enum";
 import { translate } from '../../i18n/translate';
 
 @Injectable()
@@ -13,27 +16,30 @@ export class DomainsService {
 
   constructor(
     @InjectRepository(Domain) private domainsRepository: Repository<Domain>,
-    @InjectRepository(Specialization) private specializationsRepository: Repository<Specialization>,
-    private readonly adminsService: AdminsService,
+    @InjectRepository(StudyProgram) private studyProgramsRepository: Repository<StudyProgram>,
+    @InjectRepository(Enrollment) private enrollmentsRepository: Repository<Enrollment>,
+    private readonly usersService: UsersService,
   ) {}
 
   private getFindOptions(detailed: boolean): FindManyOptions<Domain> {
     return {
       relations: {
-        specializations: {
+        studyPrograms: {
           secretary: detailed,
         },
       },
       select: {
         id: true,
+        identityId: detailed,
         name: true,
         type: true,
         paperType: true,
         hasWrittenExam: true,
         studentCount: detailed,
         offerCount: detailed,
-        specializations: {
+        studyPrograms: {
           id: true,
+          identityId: detailed,
           catalogName: detailed,
           name: true,
           studyYears: true,
@@ -68,38 +74,61 @@ export class DomainsService {
     return domain;
   }
 
-  private async mapSpecializations(specializations: SpecializationDto[]): Promise<Specialization[]> {
+  private async mapStudyPrograms(studyPrograms: StudyProgramDto[]): Promise<StudyProgram[]> {
     return Promise.all(
-      specializations.map(async (dto) => {
-        const specialization = this.specializationsRepository.create(dto);
+      studyPrograms.map(async (dto) => {
+        const studyProgram = this.studyProgramsRepository.create(dto);
         if(dto.secretaryId) {
-          specialization.secretary = await this.adminsService.findOneSecretary(dto.secretaryId);
+          studyProgram.secretary = await this.usersService.findOneWithRole(dto.secretaryId, UserType.Secretary);
         } else {
-          specialization.secretary = null;
+          studyProgram.secretary = null;
         }
-        return specialization;
+        return studyProgram;
       })
     );
   }
 
   async create(dto: DomainDto): Promise<Domain> {
     const domain = this.domainsRepository.create(dto);
-    domain.specializations = await this.mapSpecializations(dto.specializations);
+    domain.studyPrograms = await this.mapStudyPrograms(dto.studyPrograms);
     await this.domainsRepository.save(domain);
     return this.findOne(domain.id);
   }
 
   async update(id: number, dto: DomainDto): Promise<Domain> {
     const domain = await this.findOne(id);
+    this.checkIdentityFields(domain, dto);
     const updatedDomain = this.domainsRepository.merge(domain, dto);
-    updatedDomain.specializations = await this.mapSpecializations(dto.specializations);
+    updatedDomain.studyPrograms = await this.mapStudyPrograms(dto.studyPrograms);
     await this.domainsRepository.save(updatedDomain);
     return this.findOne(id);
   }
 
+  /** What comes from FMI Identity would be overwritten by the next synchronization. */
+  private checkIdentityFields(domain: Domain, dto: DomainDto) {
+    const studyProgramsById = indexArray(dto.studyPrograms.filter(({ id }) => id), ({ id }) => id);
+    const hasChanges = domain.name !== dto.name || domain.type !== dto.type || domain.studyPrograms.some(studyProgram => {
+      const { name, studyForm, studyYears } = studyProgramsById[studyProgram.id] || {};
+      return studyProgram.identityId && (
+        studyProgram.name !== name || studyProgram.studyForm !== studyForm || studyProgram.studyYears !== studyYears
+      );
+    });
+    if(domain.identityId && hasChanges) {
+      throw new BadRequestException(translate('errors.domains.managedByIdentity'));
+    }
+  }
+
   async delete(id: number): Promise<void> {
     const domain = await this.findOne(id);
-    if(domain.studentCount > 0) {
+    if(domain.identityId) {
+      throw new BadRequestException(translate('errors.domains.managedByIdentity'));
+    }
+    // Enrollments of graduates and removed enrollments are kept, so they also prevent the deletion.
+    const hasEnrollments = await this.enrollmentsRepository.exists({
+      where: { studyProgram: { domain: { id } } },
+      withDeleted: true,
+    });
+    if(hasEnrollments) {
       throw new BadRequestException(translate('errors.domains.hasStudents'));
     }
     await this.domainsRepository.remove(domain);

@@ -5,6 +5,9 @@ import { Statistic } from '../lib/interfaces/statistic.interface';
 import { Paper } from '../papers/entities/paper.entity';
 import { SignUpRequest } from '../users/entities/sign-up-request.entity';
 import { User } from '../users/entities/user.entity';
+import { Enrollment } from '../users/entities/enrollment.entity';
+import { HasRole } from '../users/has-role';
+import { UserType } from '../lib/enums/user-type.enum';
 import { DataSource, IsNull, Not } from 'typeorm';
 
 @Injectable()
@@ -18,6 +21,7 @@ export class StatisticsService {
 
   async find() {
     const usersRepo = this.dataSource.getRepository(User);
+    const enrollmentsRepo = this.dataSource.getRepository(Enrollment);
     const signUpRequestsRepo = this.dataSource.getRepository(SignUpRequest);
     const papersRepo = this.dataSource.getRepository(Paper);
     const committeesRepo = this.dataSource.getRepository(Committee);
@@ -32,13 +36,13 @@ export class StatisticsService {
       assignedPaperCount,
       committeeCount,
     ] = await Promise.all([
-      usersRepo.countBy({ type: 'student' }),
-      usersRepo.countBy({ type: 'student', validated: true }),
-      usersRepo.countBy({ type: 'teacher' }),
-      usersRepo.countBy({ type: 'teacher', validated: true }),
+      enrollmentsRepo.countBy({ graduatedAt: IsNull(), user: { disabledAt: IsNull() } }),
+      enrollmentsRepo.countBy({ graduatedAt: IsNull(), user: { disabledAt: IsNull() }, validated: true }),
+      usersRepo.countBy({ roles: HasRole(UserType.Teacher), disabledAt: IsNull() }),
+      usersRepo.countBy({ roles: HasRole(UserType.Teacher), disabledAt: IsNull(), validated: true }),
       signUpRequestsRepo.count(),
-      papersRepo.countBy({ student: { submission: { isSubmitted: true } } }),
-      papersRepo.countBy({ student: { submission: { isSubmitted: true } }, committeeId: Not(IsNull()) }),
+      papersRepo.countBy({ enrollment: { submission: { isSubmitted: true } } }),
+      papersRepo.countBy({ enrollment: { submission: { isSubmitted: true } }, committeeId: Not(IsNull()) }),
       committeesRepo.count(),
     ]);
     return [

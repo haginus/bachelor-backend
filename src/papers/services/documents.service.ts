@@ -2,7 +2,8 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException,
 import { InjectRepository } from "@nestjs/typeorm";
 import { Document } from "../entities/document.entity";
 import { Repository, DataSource, In, EntityManager } from "typeorm";
-import { User } from "../../users/entities/user.entity";
+import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
+import { getMissingUserDetails } from "../../users/user-details";
 import { UploadDocumentDto } from "../dto/upload-document.dto";
 import { UserType } from "../../lib/enums/user-type.enum";
 import { Paper } from "../entities/paper.entity";
@@ -36,7 +37,7 @@ export class DocumentsService {
     private readonly loggerService: LoggerService,
   ) {}
 
-  async findOne(id: number, user?: User): Promise<Document> {
+  async findOne(id: number, user?: RequestUser): Promise<Document> {
     const document = await this.documentsRepository.findOne({
       where: { id },
       withDeleted: true,
@@ -51,7 +52,7 @@ export class DocumentsService {
     return document;
   }
 
-  async getDocumentContentStream(id: number, user?: User): Promise<StreamableFile> {
+  async getDocumentContentStream(id: number, user?: RequestUser): Promise<StreamableFile> {
     const document = await this.findOne(id, user);
     const fileExtension = mimeTypeExtensions[document.mimeType];
     const storagePath = this._getStoragePath(`${document.id}.${fileExtension}`);
@@ -72,16 +73,20 @@ export class DocumentsService {
     return count > 0;
   }
 
-  async findUploadHistory(paperId: number, name: string): Promise<Document[]> {
-    return this.documentsRepository.find({
+  async findUploadHistory(paperId: number, name: string, user?: RequestUser): Promise<Document[]> {
+    const documents = await this.documentsRepository.find({
       where: { paperId, name },
       order: { createdAt: 'DESC' },
       relations: { uploadedBy: true },
       withDeleted: true,
     });
+    for(const document of documents) {
+      await this.checkDocumentReadAccess(document, user);
+    }
+    return documents;
   }
 
-  async upload({ name, type, paperId, file }: UploadDocumentDto, user: User) {
+  async upload({ name, type, paperId, file }: UploadDocumentDto, user: RequestUser) {
     if(type !== DocumentType.Copy) {
       throw new BadRequestException(translate('errors.documents.onlyCopiesAllowed'));
     }
@@ -109,9 +114,9 @@ export class DocumentsService {
     );
   }
 
-  async sign({ name, paperId }: SignDocumentDto, user?: User) {
+  async sign({ name, paperId }: SignDocumentDto, user?: RequestUser) {
     const { requiredDocument, paper } = await this.checkDocumentWriteAccess({ name, type: 'signed', paperId }, user);
-    const generationProps = await this.documentGenerationService.getStudentDocumentGenerationProps(paperId, paper.studentId);
+    const generationProps = await this.documentGenerationService.getStudentDocumentGenerationProps(paperId, paper.enrollment.userId);
     const documentContent = await this.documentGenerationService.generatePaperDocument(name, generationProps);
     return this.create(
       {
@@ -131,7 +136,7 @@ export class DocumentsService {
 
   async generatePaperDocuments(paperId: number): Promise<Document[]> {
     const generationProps = await this.documentGenerationService.getStudentDocumentGenerationProps(paperId);
-    if(!generationProps.paper || !generationProps.student.extraData) {
+    if(!generationProps.paper || getMissingUserDetails(generationProps.enrollment.user).length > 0) {
       // We don't have enough data to generate documents
       return [];
     }
@@ -193,7 +198,7 @@ export class DocumentsService {
     }
   }
 
-  private async create(dto: CreateDocumentDto, fileContent: Buffer, user?: User, isReupload: boolean = false): Promise<Document> {
+  private async create(dto: CreateDocumentDto, fileContent: Buffer, user?: RequestUser, isReupload: boolean = false): Promise<Document> {
     const document = this.documentsRepository.create(dto);
     const fileExtension = mimeTypeExtensions[dto.mimeType];
     await this.dataSource.transaction(async manager => {
@@ -254,17 +259,17 @@ export class DocumentsService {
     return requests.some(request => request.isActive());
   }
 
-  private async checkDocumentReadAccess(document: { paperId: number; category: DocumentCategory; uploadedById?: number | null; }, user?: User) {
+  private async checkDocumentReadAccess(document: { paperId: number; category: DocumentCategory; uploadedById?: number | null; }, user?: RequestUser) {
     if(!user || user.type === UserType.Admin || user.type === UserType.Secretary || document.uploadedById === user.id) {
       return;
     }
     const getDocumentPaper = () => this.papersRepository.findOneOrFail({
       where: { id: document.paperId },
-      select: { id: true, studentId: true, teacherId: true, committeeId: true },
+      select: { id: true, enrollmentId: true, teacherId: true, committeeId: true },
     });
     if(user.type === UserType.Student) {
       const paper = await getDocumentPaper();
-      if(paper.studentId !== user.id) {
+      if(paper.enrollmentId !== user.enrollmentId) {
         throw new ForbiddenException();
       }
     } else if(user.type === UserType.Teacher) {
@@ -281,11 +286,11 @@ export class DocumentsService {
     }
   }
 
-  private async checkDocumentWriteAccess({ name, type, paperId, isDelete = false }: { name: string; type: DocumentType; paperId: number; isDelete?: boolean }, user?: User) {
+  private async checkDocumentWriteAccess({ name, type, paperId, isDelete = false }: { name: string; type: DocumentType; paperId: number; isDelete?: boolean }, user?: RequestUser) {
     if(type == DocumentType.Generated) {
       throw new BadRequestException(translate('errors.documents.generatedDocumentReadOnly'));
     }
-    const paper = await this.papersRepository.findOne({ where: { id: paperId } });
+    const paper = await this.papersRepository.findOne({ where: { id: paperId }, relations: { enrollment: true } });
     if(!paper) {
       throw new NotFoundException(translate('errors.papers.notFound'));
     }
@@ -302,7 +307,7 @@ export class DocumentsService {
     if(user && user.type !== UserType.Admin && user.type !== UserType.Secretary) {
       switch(requiredDocument.uploadBy) {
         case DocumentUploadPerspective.Student:
-          if(user.type !== UserType.Student || paper.studentId !== user.id) {
+          if(user.type !== UserType.Student || paper.enrollmentId !== user.enrollmentId) {
             throw new ForbiddenException();
           }
           if(!await this._studentCanUpload(requiredDocument.category) && !await this._hasReuploadRequest(paperId, name)) {
@@ -354,7 +359,7 @@ export class DocumentsService {
     return { requiredDocument, paper };
   }
 
-  async delete(id: number, user: User): Promise<void> {
+  async delete(id: number, user: RequestUser): Promise<void> {
     const document = await this.findOne(id, user);
     await this.checkDocumentWriteAccess({ ...document, isDelete: true }, user);
     await this.dataSource.transaction(async manager => {

@@ -20,7 +20,7 @@ export class WrittenExamGradeImportDto {
 
   @CsvColumn({
     order: 2,
-    entityPropertyPath: 'submission.student.identificationCode',
+    entityPropertyPath: 'submission.enrollment.enrollmentNumber',
     name: 'Număr matricol',
     required: true,
     description: 'Numărul matricol al studentului (precompletat)',
@@ -32,7 +32,7 @@ export class WrittenExamGradeImportDto {
 
   @CsvColumn({
     order: 3,
-    entityPropertyPath: 'submission.student.fullName',
+    entityPropertyPath: 'submission.enrollment.user.fullName',
     name: 'Nume student',
     required: true,
     description: 'Numele complet al studentului (precompletat)',
@@ -44,7 +44,7 @@ export class WrittenExamGradeImportDto {
 
   @CsvColumn({
     order: 4,
-    entityPropertyPath: 'submission.student.specialization.domain.name',
+    entityPropertyPath: 'submission.enrollment.studyProgram.domain.name',
     name: 'Domeniu',
     required: true,
     description: 'Domeniul studentului (precompletat)',

@@ -121,7 +121,7 @@ export class TopicsService {
   }
 
   private async moveTopicRelations(oldTopicIds: number[], moveToId: number, manager: EntityManager) {
-    const tables = [['offer_topics', 'offerId'], ['paper_topics', 'paperId'], ['student_topics', 'userId']];
+    const tables = [['offer_topics', 'offerId'], ['paper_topics', 'paperId'], ['enrollment_topics', 'enrollmentId']];
     for(const [table, column] of tables) {
       const excludedIds = await manager.createQueryBuilder()
         .select(column, 'id')

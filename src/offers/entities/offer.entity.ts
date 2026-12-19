@@ -1,6 +1,6 @@
 import { Topic } from "../../common/entities/topic.entity";
 import { Domain } from "../../users/entities/domain.entity";
-import { Teacher } from "../../users/entities/user.entity";
+import { User } from "../../users/entities/user.entity";
 import { Column, Entity, JoinTable, ManyToMany, ManyToOne, OneToMany, PrimaryGeneratedColumn, VirtualColumn } from "typeorm";
 import { Application } from "./application.entity";
 
@@ -23,8 +23,8 @@ export class Offer {
     return this.limit - this.takenSeats;
   }
 
-  @ManyToOne(() => Teacher, (teacher) => teacher.offers)
-  teacher: Teacher;
+  @ManyToOne(() => User, (teacher) => teacher.offers)
+  teacher: User;
 
   @ManyToOne(() => Domain, (domain) => domain.offers, { onDelete: 'CASCADE' })
   domain: Domain;

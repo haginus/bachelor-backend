@@ -2,7 +2,7 @@ import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nes
 import { instanceToPlain } from 'class-transformer';
 import { Observable, map } from 'rxjs';
 import { UserType } from '../../lib/enums/user-type.enum';
-import { User } from '../../users/entities/user.entity';
+import { RequestUser } from '../../lib/interfaces/jwt-payload.interface';
 import { SessionSettingsService } from '../../common/services/session-settings.service';
 
 @Injectable()
@@ -11,7 +11,7 @@ export class WrittenExamGradesSerializer implements NestInterceptor {
   constructor(private readonly sessionSettingsService: SessionSettingsService) { }
 
   async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<any>> {
-    const { user } = context.switchToHttp().getRequest() as { user: User };
+    const { user } = context.switchToHttp().getRequest() as { user: RequestUser };
     const sessionSettings = await this.sessionSettingsService.getSettings();
     return next.handle().pipe(
       map((data) => {

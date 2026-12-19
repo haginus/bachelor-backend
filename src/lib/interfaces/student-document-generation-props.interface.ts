@@ -1,9 +1,9 @@
 import { SessionSettings } from "../../common/entities/session-settings.entity";
 import { Paper } from "../../papers/entities/paper.entity";
-import { Student } from "../../users/entities/user.entity";
+import { Enrollment } from "../../users/entities/enrollment.entity";
 
 export interface StudentDocumentGenerationProps {
-  student: Student;
+  enrollment: Enrollment;
   paper: Paper;
   sessionSettings: SessionSettings;
   signatureSample?: string;

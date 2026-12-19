@@ -4,7 +4,7 @@ import { PaperDto } from "./paper.dto";
 export class CreatePaperDto extends PaperDto {
 
   @IsIntId()
-  studentId!: number;
+  enrollmentId!: number;
 
   @IsIntId()
   teacherId!: number;

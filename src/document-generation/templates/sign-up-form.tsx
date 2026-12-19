@@ -1,7 +1,8 @@
 import React from 'react';
 import { Page, Text, View, Document, StyleSheet } from '@react-pdf/renderer';
 import { globalStyles } from '../global-styles';
-import { CIVIL_STATES, PAPER_TYPES } from '../constants'
+import { CIVIL_STATUSES, PAPER_TYPES } from '../constants'
+import { getCountryName } from '../utils';
 import { FormHeader } from '../components/form-header';
 import { DateAndSignature } from '../components/date-and-signature';
 import { StudentDocumentGenerationProps } from '../../lib/interfaces/student-document-generation-props.interface';
@@ -16,13 +17,14 @@ const styles = StyleSheet.create({
   },
 });
 
-export function SignUpForm({ student, paper, sessionSettings, signatureSample }: StudentDocumentGenerationProps) {
+export function SignUpForm({ enrollment, paper, sessionSettings, signatureSample }: StudentDocumentGenerationProps) {
+  const { user } = enrollment;
   const date = new Date();
   return (
-    <Document title={`Cerere de înscriere - ${student.lastName} ${student.firstName}`}>
+    <Document title={`Cerere de înscriere - ${user.lastName} ${user.firstName}`}>
       <Page size="A4" style={globalStyles.page}>
         <PageCount />
-        <FormHeader student={student} showIdentificationCode showMG />
+        <FormHeader enrollment={enrollment} showIdentificationCode showMG />
         <Text style={{ textAlign: 'center', fontWeight: 'bold', marginBottom: '0.5cm' }}>
           FIȘĂ DE ÎNSCRIERE {'\n'}
           pentru examenul de finalizare a studiilor {'\n'}
@@ -31,59 +33,59 @@ export function SignUpForm({ student, paper, sessionSettings, signatureSample }:
         <Text style={styles.tableLabel}>Date personale</Text>
         <Row>
           <Cell width={115} value="Nume de familie la naștere" borderLeft={true} />
-          <Cell width={145} value={student.extraData.birthLastName} />
+          <Cell width={145} value={user.birthLastName || ''} />
           <Cell width={95} value="Nume de familie actual" />
-          <Cell width={155} value={student.lastName} />
+          <Cell width={155} value={user.lastName} />
         </Row>
         <Row>
           <Cell width={115} value="Prenume" borderLeft={true} />
-          <Cell width={240} value={student.firstName} />
+          <Cell width={240} value={user.firstName} />
           <Cell width={115} value="Inițiala tatălui/mamei" />
-          <Cell width={40} value={student.extraData.parentInitial} />
+          <Cell width={40} value={user.parentInitial || ''} />
         </Row>
         <Row>
           <Cell width={115} value="Fiul/fiica lui" borderLeft={true} />
-          <Cell width={145} value={student.extraData.fatherName} />
+          <Cell width={145} value={user.fatherFirstName || ''} />
           <Cell width={95} value="și" />
-          <Cell width={155} value={student.extraData.motherName} />
+          <Cell width={155} value={user.motherFirstName || ''} />
         </Row>
         <Row>
           <Cell width={115} value="Data nașterii" borderLeft={true} />
-          <Cell width={145} value={new Date(student.extraData.dateOfBirth).toLocaleDateString('ro-RO')} />
+          <Cell width={145} value={new Date(user.dateOfBirth!).toLocaleDateString('ro-RO')} />
           <Cell width={95} value="Stare civilă" />
-          <Cell width={155} value={CIVIL_STATES[student.extraData.civilState]} />
+          <Cell width={155} value={user.civilStatus ? CIVIL_STATUSES[user.civilStatus] : ''} />
         </Row>
         <Row>
           <Cell width={115} value="Cetățenie" borderLeft={true} />
-          <Cell width={395} value={student.extraData.citizenship} />
+          <Cell width={395} value={getCountryName(user.citizenship)} />
         </Row>
         <Row borderBottom={true}>
           <Cell width={115} value="Etnie" borderLeft={true} />
-          <Cell width={145} value={student.extraData.ethnicity} />
+          <Cell width={145} value={user.ethnicity || ''} />
           <Cell width={95} value="CNP" />
-          <Cell width={155} value={student.CNP || ''} />
+          <Cell width={155} value={user.cnp || ''} />
         </Row>
         <Text style={styles.tableLabel}>Locul nașterii</Text>
         <Row>
           <Cell width={85} value="Țara" borderLeft={true} />
-          <Cell width={175} value={student.extraData.placeOfBirthCountry} />
+          <Cell width={175} value={getCountryName(user.placeOfBirth.country)} />
           <Cell width={95} value="Județ/Sector" />
-          <Cell width={155} value={student.extraData.placeOfBirthCounty} />
+          <Cell width={155} value={user.placeOfBirth.region || ''} />
         </Row>
         <Row borderBottom={true}>
           <Cell width={85} value="Localitatea" borderLeft={true} />
-          <Cell width={425} value={student.extraData.placeOfBirthLocality} />
+          <Cell width={425} value={user.placeOfBirth.locality || ''} />
         </Row>
         <Text style={styles.tableLabel}>Date de contact</Text>
         <Row>
           <Cell width={85} value="Telefon fix" borderLeft={true} />
-          <Cell width={175} value={student.extraData.landline} />
+          <Cell width={175} value={user.landline || ''} />
           <Cell width={95} value="Telefon mobil" />
-          <Cell width={155} value={student.extraData.mobilePhone} />
+          <Cell width={155} value={user.mobile || ''} />
         </Row>
         <Row borderBottom={true}>
           <Cell width={85} value="E-mail" borderLeft={true} />
-          <Cell width={425} value={student.email} />
+          <Cell width={425} value={user.email} />
         </Row>
         <Text style={{ fontWeight: 'bold', marginTop: 15 }}>
           Titlul lucrării de {PAPER_TYPES[paper.type]}:

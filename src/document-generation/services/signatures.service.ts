@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { InjectRepository } from "@nestjs/typeorm";
 import { Signature } from "../entities/signature.entity";
 import { DataSource, Repository } from "typeorm";
-import { User } from "../../users/entities/user.entity";
+import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { UserType } from "../../lib/enums/user-type.enum";
 import { readFile, writeFile } from "fs/promises";
 import { safePath } from "../../lib/utils";
@@ -17,7 +17,7 @@ export class SignaturesService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async findOneByUserId(userId: number, user?: User): Promise<Signature | null> {
+  async findOneByUserId(userId: number, user?: RequestUser): Promise<Signature | null> {
     if(user && user.type !== UserType.Admin && user.type !== UserType.Secretary && userId !== user.id) {
       throw new ForbiddenException();
     }
@@ -28,7 +28,7 @@ export class SignaturesService {
     });
   }
 
-  async findOne(id: number, user?: User): Promise<Signature | null> {
+  async findOne(id: number, user?: RequestUser): Promise<Signature | null> {
     const signature = await this.signaturesRepository.findOne({ where: { id } });
     if(user && user.type !== UserType.Admin && user.type !== UserType.Secretary && signature?.userId !== user.id) {
       throw new ForbiddenException();
@@ -36,7 +36,7 @@ export class SignaturesService {
     return signature;
   }
 
-  async getSignatureSample(id: number, user?: User): Promise<Buffer> {
+  async getSignatureSample(id: number, user?: RequestUser): Promise<Buffer> {
     const signature = await this.findOne(id, user);
     if(!signature) {
       throw new NotFoundException(translate('errors.signatures.notFound'));
@@ -49,12 +49,12 @@ export class SignaturesService {
     }
   }
 
-  async getSignatureSampleBase64URI(id: number, user?: User): Promise<string> {
+  async getSignatureSampleBase64URI(id: number, user?: RequestUser): Promise<string> {
     const buffer = await this.getSignatureSample(id, user);
     return `data:image/png;base64,${buffer.toString('base64')}`;
   }
 
-  async createOrUpdate(userId: number, sample: Buffer, user?: User): Promise<Signature> {
+  async createOrUpdate(userId: number, sample: Buffer, user?: RequestUser): Promise<Signature> {
     if(user && user.type !== UserType.Admin && user.type !== UserType.Secretary && userId !== user.id) {
       throw new ForbiddenException();
     }

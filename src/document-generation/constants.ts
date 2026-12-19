@@ -1,16 +1,16 @@
-import { CivilState } from "../lib/enums/civil-state.enum";
+import { CivilStatus } from "../lib/enums/civil-status.enum";
 import { DomainType } from "../lib/enums/domain-type.enum";
 import { FundingForm } from "../lib/enums/funding-form.enum";
 import { PaperType } from "../lib/enums/paper-type.enum";
 import { StudyForm } from "../lib/enums/study-form.enum";
 import { UserType } from "../lib/enums/user-type.enum";
 
-export const CIVIL_STATES: Record<CivilState, string> = {
-  [CivilState.NotMarried]: 'Necăsătorit',
-  [CivilState.Married]: 'Căsătorit',
-  [CivilState.Divorced]: 'Divorțat',
-  [CivilState.Widow]: 'Văduv',
-  [CivilState.ReMarried]: 'Recăsătorit',
+export const CIVIL_STATUSES: Record<CivilStatus, string> = {
+  [CivilStatus.NotMarried]: 'Necăsătorit',
+  [CivilStatus.Married]: 'Căsătorit',
+  [CivilStatus.Divorced]: 'Divorțat',
+  [CivilStatus.Widowed]: 'Văduv',
+  [CivilStatus.ReMarried]: 'Recăsătorit',
 };
 
 export const DOMAIN_TYPES: Record<DomainType, string> = {

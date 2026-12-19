@@ -8,7 +8,7 @@ import { PaperQueryDto } from "../dto/paper-query.dto";
 import { Paginated } from "../../lib/interfaces/paginated.interface";
 import { ValidatePaperDto } from "../dto/validate-paper.dto";
 import { DocumentGenerationService } from "../../document-generation/services/document-generation.service";
-import { User } from "../../users/entities/user.entity";
+import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { PaperExportQueryDto } from "../dto/paper-export-query.dto";
 import { PaperInterceptor } from "../../auth/interceptors/paper-serializer.interceptor";
 import { CreatePaperDto } from "../dto/create-paper.dto";
@@ -28,10 +28,10 @@ export class PapersController {
   @UseInterceptors(PaperInterceptor({ stripGrades: true }))
   @Get('me')
   async findMine(
-    @CurrentUser() user: any,
+    @CurrentUser() user: RequestUser,
   ) {
     return user.type === UserType.Student
-      ? this.papersService.findOneByStudent(user.id)
+      ? this.papersService.findOneByEnrollment(user.enrollmentId!)
       : this.papersService.findAllByTeacher(user.id);
   }
 
@@ -39,7 +39,7 @@ export class PapersController {
   @Get('export/xlsx')
   async exportXlsx(
     @Query() query: PaperExportQueryDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: RequestUser,
   ) {
     if(user.type === UserType.Teacher && (!query.teacherId || query.teacherId !== user.id)) {
       throw new ForbiddenException();
@@ -69,7 +69,7 @@ export class PapersController {
   @UseInterceptors(PaperInterceptor())
   async findOne(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: any,
+    @CurrentUser() user: RequestUser,
   ): Promise<Paper> {
     return this.papersService.findOne(id, user);
   }
@@ -86,7 +86,7 @@ export class PapersController {
   @UseInterceptors(PaperInterceptor())
   async create(
     @Body() dto: CreatePaperDto,
-    @CurrentUser() user: any,
+    @CurrentUser() user: RequestUser,
   ) {
     return this.papersService.create(dto, user);
   }
@@ -96,9 +96,19 @@ export class PapersController {
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdatePaperDto,
-    @CurrentUser() user: any,
+    @CurrentUser() user: RequestUser,
   ) {
     return this.papersService.update(id, dto, user);
+  }
+
+  @UserTypes([UserType.Admin, UserType.Secretary, UserType.Student])
+  @Post(':id/generate-documents')
+  @UseInterceptors(PaperInterceptor())
+  async generateDocuments(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.papersService.generateDocuments(id, user);
   }
 
   @UserTypes([UserType.Admin, UserType.Secretary])
@@ -106,7 +116,7 @@ export class PapersController {
   async validate(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: ValidatePaperDto,
-    @CurrentUser() user: any,
+    @CurrentUser() user: RequestUser,
   ) {
     dto.paperId = id;
     return this.papersService.validate(dto, user);
@@ -116,7 +126,7 @@ export class PapersController {
   @Post(':id/undo-validation')
   async undoValidation(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: any,
+    @CurrentUser() user: RequestUser,
   ) {
     return this.papersService.undoValidation(id, user);
   }
@@ -125,7 +135,7 @@ export class PapersController {
   @Delete(':id')
   async delete(
     @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: any,
+    @CurrentUser() user: RequestUser,
   ) {
     return this.papersService.delete(id, user);
   }

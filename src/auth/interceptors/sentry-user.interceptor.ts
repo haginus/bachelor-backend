@@ -14,7 +14,7 @@ export class SentryUserInterceptor implements NestInterceptor {
       return next.handle();
     }
 
-    setUser({ id: payload.id, email: payload.email, type: payload.type });
+    setUser({ id: payload.id, email: payload.email, type: payload.type, enrollmentId: payload.enrollmentId });
     return next.handle();
   }
 }

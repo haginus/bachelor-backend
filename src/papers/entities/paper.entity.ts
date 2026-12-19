@@ -1,6 +1,7 @@
 import { Topic } from "../../common/entities/topic.entity";
 import { PaperType } from "../../lib/enums/paper-type.enum";
-import { Student, Teacher } from "../../users/entities/user.entity";
+import { User } from "../../users/entities/user.entity";
+import { Enrollment } from "../../users/entities/enrollment.entity";
 import { Column, CreateDateColumn, DeleteDateColumn, Entity, Index, JoinColumn, JoinTable, ManyToMany, ManyToOne, OneToMany, OneToOne, PrimaryGeneratedColumn, UpdateDateColumn } from "typeorm";
 import { Document } from "./document.entity";
 import { RequiredDocumentDto } from "../../lib/dto/required-document.dto";
@@ -34,7 +35,7 @@ export class Paper {
 
   @Column('int')
   @Index()
-  studentId: number;
+  enrollmentId: number;
 
   @Column('int', { nullable: true })
   teacherId: number;
@@ -46,13 +47,14 @@ export class Paper {
   @JoinTable({ name: 'paper_topics' })
   topics: Topic[];
 
-  // This is actually a OneToOne relation, but because of soft delete, we need to allow multiple papers to be linked to the same student
-  @ManyToOne(() => Student, (student) => student.paper, { onDelete: 'CASCADE', orphanedRowAction: 'soft-delete' })
-  student: Student;
+  // This is actually a OneToOne relation, but because of soft delete, we need to allow multiple papers to be linked to the same enrollment
+  @ManyToOne(() => Enrollment, (enrollment) => enrollment.paper, { onDelete: 'CASCADE', orphanedRowAction: 'soft-delete' })
+  @JoinColumn({ name: 'enrollmentId' })
+  enrollment: Enrollment;
 
-  @ManyToOne(() => Teacher, (teacher) => teacher.papers, { onDelete: 'SET NULL', nullable: true })
+  @ManyToOne(() => User, (teacher) => teacher.papers, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'teacherId' })
-  teacher: Teacher;
+  teacher: User;
 
   @ManyToOne(() => Committee, committee => committee.papers, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'committeeId' })

@@ -3,7 +3,7 @@ import { DOMAIN_TYPES, FACULTY_DEAN_NAME, FACULTY_SECRETARY_CHIEF_NAME, FACULTY_
 import { Committee } from "../grading/entities/committee.entity";
 import { Paper } from "../papers/entities/paper.entity";
 import { SessionSettings } from "../common/entities/session-settings.entity";
-import { getSpecializationName, getSubmissionGrade, getWrittenExamGrade, gradeAverageString } from "./utils";
+import { getCatalogName, getPaperTypeName, getStudyProgramName, getSubmissionGrade, getWrittenExamGrade, gradeAverageString } from "./utils";
 import { filterFalsy } from "../lib/utils";
 import { Submission } from "../grading/entities/submission.entity";
 
@@ -55,7 +55,7 @@ export async function CommitteeCatalog({ committee, paperGroups, sessionSettings
     title: `Catalog comisie ${committee.name} - Sesiunea ${sessionSettings.sessionName}`,
     sections: paperGroups.map(group => {
       const referencePaper = group[0];
-      const specialization = referencePaper.student.specialization;
+      const specialization = referencePaper.enrollment.studyProgram;
       const domain = specialization.domain;
       let studyYears = specialization.studyYears;
       let creditNumber = 60 * studyYears;
@@ -107,11 +107,11 @@ export async function CommitteeCatalog({ committee, paperGroups, sessionSettings
                           new Word.TextRun({ text: 'UNIVERSITATEA DIN BUCUREȘTI', bold: true }),
                           new Word.TextRun({ text: 'Facultatea de Matematică și Informatică', bold: true, break: 1 }),
                           new Word.TextRun({ text: `Domeniul de ${domainTypeString}: ${domain.name}`, bold: true, break: 1 }),
-                          new Word.TextRun({ text: `Programul de studii/specializarea: ${getSpecializationName(specialization)}`, bold: true, break: 1 }),
+                          new Word.TextRun({ text: `Programul de studii/specializarea: ${getStudyProgramName(specialization)}`, bold: true, break: 1 }),
                           new Word.TextRun({ text: `Durata studiilor: ${studyDurationString}`, bold: true, break: 1 }),
                           new Word.TextRun({ text: `Număr credite: ${creditNumber}`, bold: true, break: 1 }),
                           new Word.TextRun({ text: `Forma de învățământ: ${specialization.studyForm.toUpperCase()}`, bold: true, break: 1 }),
-                          new Word.TextRun({ text: `Promoția: ${referencePaper.student.promotion}`, bold: true, break: 1 }),
+                          new Word.TextRun({ text: `Promoția: ${referencePaper.enrollment.promotionYear}`, bold: true, break: 1 }),
                         ],
                       }),
                     ],
@@ -176,7 +176,7 @@ export async function CommitteeCatalog({ committee, paperGroups, sessionSettings
                 },
                 children: [
                   TableCell({ text: `${i + 1}.` }),
-                  TableCell({ text: filterFalsy([paper.student.lastName, paper.student.extraData?.parentInitial, paper.student.firstName]).join(' ').toLocaleUpperCase() }),
+                  TableCell({ text: getCatalogName(paper.enrollment.user).toLocaleUpperCase() }),
                   TableCell({ text: `${paper.title} – ${paper.teacher.lastName} ${paper.teacher.firstName}`.toLocaleUpperCase() }),
                   ...gradingMembers.flatMap(member => {
                     const grade = paper.grades.find(grade => grade.committeeMemberTeacherId == member.teacherId);
@@ -255,9 +255,9 @@ export async function WrittenExamCatalog({ isAfterDisputes = false, submissionPr
     title: `Catalog proba 1 - Sesiunea ${sessionSettings.sessionName}`,
     sections: submissionPromotionGroups.map((pageGroup) => {
       const referenceSubmission = pageGroup[0][0];
-      const referenceStudent = referenceSubmission.student;
-      const studyYears = referenceStudent.specialization.studyYears;
-      const paperTypeString = PAPER_TYPES[referenceStudent.specialization.domain.paperType];
+      const referenceEnrollment = referenceSubmission.enrollment;
+      const studyYears = referenceEnrollment.studyProgram.studyYears;
+      const paperTypeString = getPaperTypeName(referenceEnrollment.studyProgram.domain.paperType);
       const size = 24;
 
       const stringifySubmissionGrade = (submission: Submission) => {
@@ -303,11 +303,11 @@ export async function WrittenExamCatalog({ isAfterDisputes = false, submissionPr
                           new Word.TextRun({ text: 'MINISTERUL EDUCAȚIEI ȘI CERCETĂRII', bold: true, break: 1, size }),
                           new Word.TextRun({ text: 'UNIVERSITATEA DIN BUCUREȘTI', bold: true, break: 1, size }),
                           new Word.TextRun({ text: 'Facultatea de Matematică și Informatică', bold: true, break: 1, size }),
-                          new Word.TextRun({ text: `Domeniul de ${DOMAIN_TYPES[referenceStudent.specialization.domain.type]}: ${referenceStudent.specialization.domain.name}`, bold: true, break: 1, size }),
-                          new Word.TextRun({ text: `Programul de studii/specializarea: ${getSpecializationName(referenceStudent.specialization)}`, bold: true, break: 1, size }),
+                          new Word.TextRun({ text: `Domeniul de ${DOMAIN_TYPES[referenceEnrollment.studyProgram.domain.type]}: ${referenceEnrollment.studyProgram.domain.name}`, bold: true, break: 1, size }),
+                          new Word.TextRun({ text: `Programul de studii/specializarea: ${getStudyProgramName(referenceEnrollment.studyProgram)}`, bold: true, break: 1, size }),
                           new Word.TextRun({ text: `Durata studiilor: ${studyYears} ani (${studyYears * 2} semestre)`, bold: true, break: 1, size }),
                           new Word.TextRun({ text: `Număr credite: ${60 * studyYears}`, bold: true, break: 1, size }),
-                          new Word.TextRun({ text: `Forma de învățământ: ${referenceStudent.specialization.studyForm.toLocaleUpperCase()}`, bold: true, break: 1, size }),
+                          new Word.TextRun({ text: `Forma de învățământ: ${referenceEnrollment.studyProgram.studyForm.toLocaleUpperCase()}`, bold: true, break: 1, size }),
                         ],
                       }),
                     ],
@@ -351,7 +351,7 @@ export async function WrittenExamCatalog({ isAfterDisputes = false, submissionPr
                 after: 100,
               },
               children: [
-                new Word.TextRun({ text: `Promoția ${promotionGroup[0].student.promotion}`, bold: true, break: 1, size }),
+                new Word.TextRun({ text: `Promoția ${promotionGroup[0].enrollment.promotionYear}`, bold: true, break: 1, size }),
               ],
             }),
             new Word.Table({
@@ -372,8 +372,8 @@ export async function WrittenExamCatalog({ isAfterDisputes = false, submissionPr
                 ...promotionGroup.map((submission, index) => new Word.TableRow({
                   children: [
                     TableCell({ text: `${index + 1}.`, size }),
-                    TableCell({ text: filterFalsy([submission.student.lastName, submission.student.extraData?.parentInitial, submission.student.firstName]).join(' ').toLocaleUpperCase(), alignment: Word.AlignmentType.LEFT, size }),
-                    TableCell({ text: submission.student.matriculationYear, size }),
+                    TableCell({ text: getCatalogName(submission.enrollment.user).toLocaleUpperCase(), alignment: Word.AlignmentType.LEFT, size }),
+                    TableCell({ text: submission.enrollment.enrollmentYear.toString(), size }),
                     TableCell({ text: stringifySubmissionGrade(submission), size }),
                   ],
                 }))
@@ -409,12 +409,12 @@ export async function FinalCatalog({ mode, paperPromotionGroups, sessionSettings
     sections: paperPromotionGroups.map(pageGroup => {
       const referencePromotion = pageGroup[0];
       const referencePaper = referencePromotion[0];
-      const referenceStudent = referencePaper.student;
-      const referenceSpecialization = referenceStudent.specialization;
-      const referenceDomain = referenceSpecialization.domain;
-      const studyYears = referenceSpecialization.studyYears;
+      const referenceEnrollment = referencePaper.enrollment;
+      const referenceStudyProgram = referenceEnrollment.studyProgram;
+      const referenceDomain = referenceStudyProgram.domain;
+      const studyYears = referenceStudyProgram.studyYears;
       const paperTypeString = PAPER_TYPES[referencePaper.type];
-      const secretary = referenceSpecialization.secretary;
+      const secretary = referenceStudyProgram.secretary;
       const size = 24;
 
       return {
@@ -451,10 +451,10 @@ export async function FinalCatalog({ mode, paperPromotionGroups, sessionSettings
                           new Word.TextRun({ text: 'UNIVERSITATEA DIN BUCUREȘTI', bold: true, break: 1, size }),
                           new Word.TextRun({ text: 'Facultatea de Matematică și Informatică', bold: true, break: 1, size }),
                           new Word.TextRun({ text: `Domeniul de ${DOMAIN_TYPES[referenceDomain.type]}: ${referenceDomain.name}`, bold: true, break: 1, size }),
-                          new Word.TextRun({ text: `Programul de studii/specializarea: ${getSpecializationName(referenceSpecialization)}`, bold: true, break: 1, size }),
+                          new Word.TextRun({ text: `Programul de studii/specializarea: ${getStudyProgramName(referenceStudyProgram)}`, bold: true, break: 1, size }),
                           new Word.TextRun({ text: `Durata studiilor: ${studyYears} ani (${studyYears * 2} semestre)`, bold: true, break: 1, size }),
                           new Word.TextRun({ text: `Număr credite: ${60 * studyYears}`, bold: true, break: 1, size }),
-                          new Word.TextRun({ text: `Forma de învățământ: ${referenceSpecialization.studyForm.toLocaleUpperCase()}`, bold: true, break: 1, size }),
+                          new Word.TextRun({ text: `Forma de învățământ: ${referenceStudyProgram.studyForm.toLocaleUpperCase()}`, bold: true, break: 1, size }),
                         ],
                       }),
                     ],
@@ -498,7 +498,7 @@ export async function FinalCatalog({ mode, paperPromotionGroups, sessionSettings
                 after: 100,
               },
               children: [
-                new Word.TextRun({ text: `Promoția ${promotionGroup[0].student.promotion}`, bold: true, break: 1, size }),
+                new Word.TextRun({ text: `Promoția ${promotionGroup[0].enrollment.promotionYear}`, bold: true, break: 1, size }),
               ],
             }),
             new Word.Table({
@@ -522,9 +522,9 @@ export async function FinalCatalog({ mode, paperPromotionGroups, sessionSettings
                 ...promotionGroup.map((paper, i) => new Word.TableRow({
                   children: filterFalsy([
                     TableCell({ text: `${i + 1}.`, size }),
-                    TableCell({ text: filterFalsy([paper.student.lastName, paper.student.extraData?.parentInitial, paper.student.firstName]).join(' ').toLocaleUpperCase(), alignment: Word.AlignmentType.LEFT, size }),
-                    TableCell({ text: paper.student.matriculationYear, size }),
-                    referenceDomain.hasWrittenExam && TableCell({ text: getWrittenExamGrade(paper.student.submission)?.toFixed(2) || 'ABSENT', size }),
+                    TableCell({ text: getCatalogName(paper.enrollment.user).toLocaleUpperCase(), alignment: Word.AlignmentType.LEFT, size }),
+                    TableCell({ text: paper.enrollment.enrollmentYear.toString(), size }),
+                    referenceDomain.hasWrittenExam && TableCell({ text: getWrittenExamGrade(paper.enrollment.submission)?.toFixed(2) || 'ABSENT', size }),
                     referenceDomain.hasWrittenExam && TableCell({ text: paper.gradeAverage?.toFixed(2) || 'ABSENT', size }),
                     TableCell({ text: getSubmissionGrade(paper)?.toFixed(2) || 'ABSENT', size })
                   ])

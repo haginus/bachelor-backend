@@ -1,7 +1,7 @@
 import { IsArray, IsBoolean, IsEnum, IsNotEmpty, IsString } from "class-validator";
 import { DomainType } from "../../lib/enums/domain-type.enum";
 import { PaperType } from "../../lib/enums/paper-type.enum";
-import { SpecializationDto } from "./specialization.dto";
+import { StudyProgramDto } from "./study-program.dto";
 import { Type } from "class-transformer";
 import { TrimString } from "../../lib/transformers/trim-string.transformer";
 
@@ -23,7 +23,7 @@ export class DomainDto {
 
   @IsArray()
   @IsNotEmpty()
-  @Type(() => SpecializationDto)
-  specializations: SpecializationDto[];
+  @Type(() => StudyProgramDto)
+  studyPrograms: StudyProgramDto[];
 
 }

@@ -2,7 +2,7 @@ import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Min, ValidateIf } from
 import { StudyForm } from "../../lib/enums/study-form.enum";
 import { TrimString } from "../../lib/transformers/trim-string.transformer";
 
-export class SpecializationDto {
+export class StudyProgramDto {
 
   @IsOptional()
   @IsInt()

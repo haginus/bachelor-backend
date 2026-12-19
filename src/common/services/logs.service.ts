@@ -16,8 +16,8 @@ export class LogsService {
     const [rows, count] = await this.logsRepository.findAndCount({
       order: { id: "DESC" },
       relations: {
-        paper: { student: true, teacher: true },
-        submission: { writtenExamGrade: true, student: true },
+        paper: { enrollment: { user: true }, teacher: true },
+        submission: { writtenExamGrade: true, enrollment: { user: true } },
       },
       where: this.buildWhereClause(query),
       withDeleted: true,
@@ -29,7 +29,7 @@ export class LogsService {
 
   private buildWhereClause(query: LogQueryDto) {
     const where: FindOptionsWhere<Log> = {};
-    (['name', 'severity', 'byUserId', 'impersonatedByUserId', 'userId', 'userExtraDataId', 'submissionId', 'paperId', 'documentId', 'documentReuploadRequestId'] as const).forEach(field => {
+    (['name', 'severity', 'byUserId', 'impersonatedByUserId', 'userId', 'submissionId', 'paperId', 'documentId', 'documentReuploadRequestId'] as const).forEach(field => {
       if (query[field] !== undefined) {
         const valueContainers = query[field] as ValueContainer[];
         let inValues: any[] = [], notInValues: any[] = [];
