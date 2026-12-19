@@ -11,67 +11,67 @@ import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "t
 export class Log {
 
   @PrimaryGeneratedColumn()
-  id: number;
+  id!: number;
 
   @Column({ type: 'varchar' })
-  name: LogName;
+  name!: LogName;
 
   @Column({ type: 'enum', enum: LogSeverity })
-  severity: LogSeverity;
+  severity!: LogSeverity;
 
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  timestamp: Date;
+  timestamp!: Date;
 
   @Column({ type: 'json', nullable: true })
-  meta: Record<string, any> | null;
+  meta!: Record<string, any> | null;
 
   @Column('int', { nullable: true })
-  byUserId: number | null;
+  byUserId!: number | null;
 
   @Column('int', { nullable: true })
-  impersonatedByUserId: number | null;
+  impersonatedByUserId!: number | null;
 
   @Column('int', { nullable: true })
-  userId: number | null;
+  userId!: number | null;
 
   @Column('int', { nullable: true })
-  submissionId: number | null;
+  submissionId!: number | null;
 
   @Column('int', { nullable: true })
-  paperId: number | null;
+  paperId!: number | null;
 
   @Column('int', { nullable: true })
-  documentId: number | null;
+  documentId!: number | null;
 
   @Column('int', { nullable: true })
-  documentReuploadRequestId: number | null;
+  documentReuploadRequestId!: number | null;
 
   @ManyToOne(() => User, { nullable: true, eager: true })
   @JoinColumn({ name: 'byUserId' })
-  byUser: User | null;
+  byUser!: User | null;
 
   @ManyToOne(() => User, { nullable: true, eager: true })
   @JoinColumn({ name: 'impersonatedByUserId' })
-  impersonatedByUser: User | null;
+  impersonatedByUser!: User | null;
 
   @ManyToOne(() => User, { nullable: true, eager: true })
   @JoinColumn({ name: 'userId' })
-  user: User | null;
+  user!: User | null;
 
   @ManyToOne(() => Submission, { nullable: true, eager: true })
   @JoinColumn({ name: 'submissionId' })
-  submission: Submission | null;
+  submission!: Submission | null;
 
   @ManyToOne(() => Paper, { nullable: true, eager: true })
   @JoinColumn({ name: 'paperId' })
-  paper: Paper | null;
+  paper!: Paper | null;
 
   @ManyToOne(() => Document, { nullable: true, eager: true })
   @JoinColumn({ name: 'documentId' })
-  document: Document | null;
+  document!: Document | null;
 
   @ManyToOne(() => DocumentReuploadRequest, { nullable: true, eager: true })
   @JoinColumn({ name: 'documentReuploadRequestId' })
-  documentReuploadRequest: DocumentReuploadRequest | null;
+  documentReuploadRequest!: DocumentReuploadRequest | null;
 
 }

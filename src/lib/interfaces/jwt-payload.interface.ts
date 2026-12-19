@@ -10,13 +10,13 @@ export interface SessionArea {
 
 /** The user that makes the request. A class, so that it can be used in decorated signatures. */
 export class RequestUser implements SessionArea {
-  id: number;
-  email: string;
-  type: UserType | null;
-  enrollmentId: number | null;
+  id!: number;
+  email!: string;
+  type!: UserType | null;
+  enrollmentId!: number | null;
   _impersonatedBy?: number;
   /** ID of the refresh token of the session */
-  rti: number;
+  rti!: number;
 }
 
 /**

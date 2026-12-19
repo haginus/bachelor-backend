@@ -3,9 +3,9 @@ import { Expose } from "class-transformer";
 export class TopicResponseDto {
 
   @Expose()
-  id: number;
+  id!: number;
 
   @Expose()
-  name: string;
+  name!: string;
   
 }

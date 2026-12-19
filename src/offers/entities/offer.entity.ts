@@ -8,33 +8,33 @@ import { Application } from "./application.entity";
 export class Offer {
 
   @PrimaryGeneratedColumn()
-  id: number;
+  id!: number;
 
   @Column({ type: 'varchar', length: 1024, nullable: true })
-  description: string;
+  description!: string;
 
   @Column('int')
-  limit: number;
+  limit!: number;
 
   @Column({ type: 'int', default: 0 })
-  takenSeats: number;
+  takenSeats!: number;
 
   get availableSeats(): number {
     return this.limit - this.takenSeats;
   }
 
   @ManyToOne(() => User, (teacher) => teacher.offers)
-  teacher: User;
+  teacher!: User;
 
   @ManyToOne(() => Domain, (domain) => domain.offers, { onDelete: 'CASCADE' })
-  domain: Domain;
+  domain!: Domain;
 
   @ManyToMany(() => Topic, { onDelete: 'CASCADE' })
   @JoinTable({ name: 'offer_topics' })
-  topics: Topic[];
+  topics!: Topic[];
 
   @OneToMany(() => Application, (application) => application.offer)
-  applications: Application[];
+  applications!: Application[];
 
   @VirtualColumn({
     query: (alias) => `
@@ -44,6 +44,6 @@ export class Offer {
     `,
     select: false,
   })
-  pendingApplicationCount: number;
+  pendingApplicationCount!: number;
 
 }

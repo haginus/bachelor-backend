@@ -9,32 +9,32 @@ import { sortCommitteeMembers } from "../../lib/utils";
 export class Committee {
 
   @PrimaryGeneratedColumn()
-  id: number;
+  id!: number;
 
   @Column()
-  name: string;
+  name!: string;
 
   @Column({ type: 'int', default: 15 })
-  paperPresentationTime: number;
+  paperPresentationTime!: number;
 
   @Column({ default: false })
-  publicScheduling: boolean;
+  publicScheduling!: boolean;
 
   @Column({ default: false })
-  finalGrades: boolean;
+  finalGrades!: boolean;
 
   @ManyToMany(() => Domain, { cascade: true })
   @JoinTable({ name: 'committee_domains', inverseJoinColumn: { name: 'domainId' } })
-  domains: Domain[];
+  domains!: Domain[];
 
   @OneToMany(() => CommitteeMember, member => member.committee, { cascade: true })
-  members: CommitteeMember[];
+  members!: CommitteeMember[];
 
   @OneToMany(() => CommitteeActivityDay, activityDay => activityDay.committee, { cascade: true })
-  activityDays: CommitteeActivityDay[];
+  activityDays!: CommitteeActivityDay[];
 
   @OneToMany(() => Paper, paper => paper.committee, { cascade: true })
-  papers: Paper[];
+  papers!: Paper[];
 
   @AfterLoad()
   _afterLoad() {

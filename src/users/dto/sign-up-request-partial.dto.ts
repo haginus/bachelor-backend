@@ -8,63 +8,63 @@ export class SignUpRequestPartialDto {
   @IsString()
   @IsNotEmpty()
   @TrimString()
-  firstName: string;
+  firstName?: string;
  
   @IsOptional()
   @IsString()
   @IsNotEmpty()
   @TrimString()
-  lastName: string;
+  lastName?: string;
 
   @IsOptional()
   @IsNumberString()
   @TrimString()
-  CNP: string | null;
+  CNP?: string | null;
 
   @IsOptional()
   @IsEmail()
   @IsNotEmpty()
   @TrimString()
-  email: string;
+  email?: string;
 
   @IsOptional()
   @IsString()
   @IsNotEmpty()
   @TrimString()
-  identificationCode: string;
+  identificationCode?: string;
 
   @IsOptional()
   @IsNumberString()
   @IsNotEmpty()
   @TrimString()
-  matriculationYear: string;
+  matriculationYear?: string;
 
   @IsOptional()
   @IsNumberString()
   @IsNotEmpty()
   @TrimString()
-  promotion: string;
+  promotion?: string;
 
   @IsOptional()
   @IsNumberString()
   @IsNotEmpty()
   @TrimString()
-  group: string;
+  group?: string;
 
   @IsOptional()
   @IsEnum(FundingForm)
   @IsNotEmpty()
-  fundingForm: FundingForm;
+  fundingForm?: FundingForm;
 
   @IsOptional()
   @IsNotEmpty()
   @IsInt()
-  specializationId: number;
+  specializationId?: number;
 
   @IsOptional()
   @IsNumber()
   @Min(1)
   @Max(10)
   @ValidateIf((_, v) => v !== null)
-  generalAverage: number | null;
+  generalAverage?: number | null;
 }

@@ -6,7 +6,7 @@ export class TeacherOfferDto extends UserResponseDto {
 
   @Expose()
   @Type(() => OfferDto)
-  offers: OfferDto[];
+  offers!: OfferDto[];
 
 }
 

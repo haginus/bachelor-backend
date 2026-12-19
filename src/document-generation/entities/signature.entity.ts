@@ -5,11 +5,11 @@ import { Column, Entity, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
 export class Signature {
 
   @PrimaryGeneratedColumn()
-  id: number;
+  id!: number;
 
   @Column('int')
-  userId: number;
+  userId!: number;
 
   @ManyToOne(() => User, { onDelete: 'CASCADE' })
-  user: User;
+  user!: User;
 }

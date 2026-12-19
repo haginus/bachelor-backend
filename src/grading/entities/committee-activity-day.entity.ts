@@ -5,14 +5,14 @@ import { Committee } from "./committee.entity";
 export class CommitteeActivityDay {
   
   @PrimaryGeneratedColumn()
-  id: number;
+  id!: number;
 
   @Column()
-  location: string;
+  location!: string;
 
   @Column()
-  startTime: Date;
+  startTime!: Date;
 
   @ManyToOne(() => Committee, (committee) => committee.activityDays, { onDelete: 'CASCADE', orphanedRowAction: 'delete' })
-  committee: Committee;
+  committee!: Committee;
 }

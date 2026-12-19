@@ -7,43 +7,43 @@ export class SessionSettings {
 
   @Exclude()
   @PrimaryColumn({ default: 1 })
-  id: number;
+  id!: number;
 
   @Column()
-  sessionName: string;
+  sessionName!: string;
 
   @Column()
-  currentPromotion: string;
+  currentPromotion!: string;
 
   @Column()
-  applyStartDate: Date;
+  applyStartDate!: Date;
 
   @Column()
-  applyEndDate: Date;
+  applyEndDate!: Date;
 
   @Column()
-  fileSubmissionStartDate: Date;
+  fileSubmissionStartDate!: Date;
 
   @Column()
-  fileSubmissionEndDate: Date;
+  fileSubmissionEndDate!: Date;
 
   @Column()
-  paperSubmissionEndDate: Date;
+  paperSubmissionEndDate!: Date;
 
   @Column()
-  allowPaperGrading: boolean;
+  allowPaperGrading!: boolean;
 
   @Column({ type: 'datetime', nullable: true })
-  writtenExamDate: Date | null;
+  writtenExamDate!: Date | null;
 
   @Column({ type: 'datetime', nullable: true })
-  writtenExamDisputeEndDate: Date | null;
+  writtenExamDisputeEndDate!: Date | null;
 
   @Column({ default: false })
-  writtenExamGradesPublic: boolean;
+  writtenExamGradesPublic!: boolean;
 
   @Column({ default: false })
-  writtenExamDisputedGradesPublic: boolean;
+  writtenExamDisputedGradesPublic!: boolean;
 
   canApply() {
     return isDateInInclusiveRange(new Date(), this.applyStartDate, this.applyEndDate);

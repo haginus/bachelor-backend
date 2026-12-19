@@ -4,10 +4,10 @@ import { Column, Entity, PrimaryGeneratedColumn, VirtualColumn } from "typeorm";
 export class Topic {
 
   @PrimaryGeneratedColumn()
-  id: number;
+  id!: number;
 
   @Column({ unique: true })
-  name: string;
+  name!: string;
 
   @VirtualColumn({
     query: (alias) => `
@@ -17,7 +17,7 @@ export class Topic {
     `,
     select: false,
   })
-  offerCount: number;
+  offerCount!: number;
 
   @VirtualColumn({
     query: (alias) => `
@@ -27,7 +27,7 @@ export class Topic {
     `,
     select: false,
   })
-  paperCount: number;
+  paperCount!: number;
 
   @VirtualColumn({
     query: (alias) => `
@@ -37,6 +37,6 @@ export class Topic {
     `,
     select: false,
   })
-  studentCount: number;
+  studentCount!: number;
 
 }

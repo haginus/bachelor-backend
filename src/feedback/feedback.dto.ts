@@ -7,32 +7,33 @@ class FeedbackUserDto {
   @IsString()
   @MinLength(2)
   @MaxLength(64)
-  firstName: string;
+  firstName!: string;
 
   @IsString()
   @MinLength(2)
   @MaxLength(64)
-  lastName: string;
+  lastName!: string;
   
 }
 
 export class FeedbackDto {
 
   @IsEnum(FeedbackType)
-  type: FeedbackType;
+  type!: FeedbackType;
 
   @IsString()
   @MinLength(16)
   @MaxLength(1024)
-  description: string;
+  description!: string;
 
   @IsEmail()
   @IsNotEmpty()
-  replyToEmail: string;
+  replyToEmail!: string;
 
+  /** Only sent by users that are not signed in. The controller makes sure that it is always set. */
   @IsOptional()
   @ValidateNested()
   @Type(() => FeedbackUserDto)
-  user: FeedbackUserDto;
+  user!: FeedbackUserDto;
 }
 

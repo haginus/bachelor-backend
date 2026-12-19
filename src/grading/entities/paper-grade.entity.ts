@@ -7,24 +7,24 @@ import { Exclude } from "class-transformer";
 export class PaperGrade {
   
   @PrimaryColumn()
-  committeeMemberCommitteeId: number;
+  committeeMemberCommitteeId!: number;
 
   @PrimaryColumn()
-  committeeMemberTeacherId: number;
+  committeeMemberTeacherId!: number;
 
   @PrimaryColumn()
-  paperId: number;
+  paperId!: number;
 
   @Column('int')
-  forPaper: number;
+  forPaper!: number;
 
   @Column('int')
-  forPresentation: number;
+  forPresentation!: number;
 
   @ManyToOne(() => CommitteeMember, member => member.paperGrades, { onDelete: 'CASCADE' })
-  committeeMember: CommitteeMember;
+  committeeMember!: CommitteeMember;
 
   @Exclude()
   @ManyToOne(() => Paper, paper => paper.grades, { onDelete: 'CASCADE' })
-  paper: Paper;
+  paper!: Paper;
 }

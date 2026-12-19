@@ -5,7 +5,7 @@ import { IsIntId } from "../../lib/decorators/is-int-id.decorator";
 
 export class SchedulePapersDto {
 
-  committeeId: number;
+  committeeId!: number;
 
   @IsOptional()
   @IsInt()
@@ -27,10 +27,10 @@ export class SchedulePapersDto {
 class PaperDto {
 
   @IsIntId()
-  paperId: number;
+  paperId!: number;
 
   @ValidateIf((_, v) => v !== null)
   @IsDate()
-  scheduledGrading: Date | null;
+  scheduledGrading!: Date | null;
 
 }

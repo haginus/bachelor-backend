@@ -6,31 +6,31 @@ import { inclusiveDate } from "../../lib/utils";
 export class DocumentReuploadRequest {
 
   @PrimaryGeneratedColumn()
-  id: number;
+  id!: number;
 
   @Column()
-  documentName: string;
+  documentName!: string;
 
   @Column({ type: 'varchar', nullable: true })
-  comment: string | null;
+  comment!: string | null;
 
   @Column()
-  deadline: Date;
+  deadline!: Date;
 
   @Column('int')
-  paperId: number;
+  paperId!: number;
 
   @ManyToOne(() => Paper, (paper) => paper.documentReuploadRequests, { onDelete: 'CASCADE' })
-  paper: Paper;
+  paper!: Paper;
 
   @CreateDateColumn()
-  createdAt: Date;
+  createdAt!: Date;
 
   @UpdateDateColumn()
-  updatedAt: Date;
+  updatedAt!: Date;
 
   @DeleteDateColumn()
-  deletedAt: Date | null;
+  deletedAt!: Date | null;
 
   isActive(): boolean {
     return !this.deletedAt && inclusiveDate(this.deadline).getTime() >= Date.now();

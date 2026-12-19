@@ -5,9 +5,9 @@ export class SignDocumentDto {
 
   @IsString()
   @IsNotEmpty()
-  name: string;
+  name!: string;
 
   @IsIntId()
-  paperId: number;
+  paperId!: number;
 
 }

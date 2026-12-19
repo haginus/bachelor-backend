@@ -3,12 +3,12 @@ import { Expose } from "class-transformer";
 export class ProfileResponseDto {
 
   @Expose()
-  bio: string;
+  bio!: string;
 
   @Expose()
-  website: string;
+  website!: string;
 
   @Expose()
-  picture: string;
+  picture!: string;
 
 }

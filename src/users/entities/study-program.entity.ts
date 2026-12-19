@@ -7,33 +7,33 @@ import { Enrollment } from "./enrollment.entity";
 @Entity('study_programs')
 export class StudyProgram {
   @PrimaryGeneratedColumn()
-  id: number;
+  id!: number;
 
   /** ID of the matching FMI Identity study program. Null until the study program is linked. */
   @Column({ type: 'varchar', length: 36, nullable: true, unique: true })
-  identityId: string | null;
+  identityId!: string | null;
 
   @Column()
-  name: string;
+  name!: string;
 
   @Column({ type: 'varchar', length: 255, nullable: true })
-  catalogName: string | null;
+  catalogName!: string | null;
 
   @Column()
-  studyYears: number;
+  studyYears!: number;
 
   @Column({ type: "enum", enum: StudyForm })
-  studyForm: StudyForm;
+  studyForm!: StudyForm;
 
   @ManyToOne(() => Domain, (domain) => domain.studyPrograms, { onDelete: 'CASCADE' })
-  domain: Domain;
+  domain!: Domain;
 
   @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'secretaryId' })
-  secretary: User | null;
+  secretary!: User | null;
 
   @OneToMany(() => Enrollment, (enrollment) => enrollment.studyProgram)
-  enrollments: Enrollment[];
+  enrollments!: Enrollment[];
 
   /** Students that have not graduated yet */
   @VirtualColumn({
@@ -44,5 +44,5 @@ export class StudyProgram {
     `,
     select: false,
   })
-  studentCount: number;
+  studentCount!: number;
 }

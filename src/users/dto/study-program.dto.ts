@@ -6,12 +6,12 @@ export class StudyProgramDto {
 
   @IsOptional()
   @IsInt()
-  id: number;
+  id?: number;
 
   @IsString()
   @IsNotEmpty()
   @TrimString()
-  name: string;
+  name!: string;
 
   @IsOptional()
   @IsString()
@@ -20,13 +20,13 @@ export class StudyProgramDto {
 
   @IsInt()
   @Min(1)
-  studyYears: number;
+  studyYears!: number;
 
   @IsEnum(StudyForm)
-  studyForm: StudyForm;
+  studyForm!: StudyForm;
 
   @IsInt()
   @ValidateIf((_, v) => v !== null)
-  secretaryId: number | null;
+  secretaryId!: number | null;
 
 }

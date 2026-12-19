@@ -6,36 +6,36 @@ import { Enrollment } from "../../users/entities/enrollment.entity";
 export class Application {
 
   @PrimaryGeneratedColumn()
-  id: number;
+  id!: number;
 
   @Column()
-  title: string;
+  title!: string;
 
   @Column({ type: 'varchar', length: 1024 })
-  description: string;
+  description!: string;
 
   @Column({ nullable: true })
-  usedTechnologies: string;
+  usedTechnologies!: string;
 
   @Column({ nullable: true })
-  accepted: boolean;
+  accepted!: boolean;
 
   @Column('int')
-  offerId: number;
+  offerId!: number;
 
   @ManyToOne(() => Offer, (offer) => offer.applications, { onDelete: 'CASCADE' })
-  offer: Offer;
+  offer!: Offer;
 
   @Column('int')
-  enrollmentId: number;
+  enrollmentId!: number;
 
   @ManyToOne(() => Enrollment, (enrollment) => enrollment.applications, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'enrollmentId' })
-  enrollment: Enrollment;
+  enrollment!: Enrollment;
 
   @CreateDateColumn()
-  createdAt: Date;
+  createdAt!: Date;
 
   @UpdateDateColumn()
-  updatedAt: Date;
+  updatedAt!: Date;
 }

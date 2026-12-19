@@ -106,7 +106,7 @@ export class DomainsService {
 
   /** What comes from FMI Identity would be overwritten by the next synchronization. */
   private checkIdentityFields(domain: Domain, dto: DomainDto) {
-    const studyProgramsById = indexArray(dto.studyPrograms.filter(({ id }) => id), ({ id }) => id);
+    const studyProgramsById = indexArray(dto.studyPrograms.filter(({ id }) => id), ({ id }) => id!);
     const hasChanges = domain.name !== dto.name || domain.type !== dto.type || domain.studyPrograms.some(studyProgram => {
       const { name, studyForm, studyYears } = studyProgramsById[studyProgram.id] || {};
       return studyProgram.identityId && (

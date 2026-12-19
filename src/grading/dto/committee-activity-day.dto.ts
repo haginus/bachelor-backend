@@ -6,9 +6,9 @@ export class CommitteeActivityDayDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
-  location: string;
+  location!: string;
 
   @IsDate()
-  startTime: string;
+  startTime!: string;
   
 }

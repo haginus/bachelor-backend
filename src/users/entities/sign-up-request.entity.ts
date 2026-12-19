@@ -6,38 +6,38 @@ import { StudyProgram } from "./study-program.entity";
 export class SignUpRequest {
 
   @PrimaryGeneratedColumn()
-  id: number;
+  id!: number;
 
   @Column()
-  firstName: string;
+  firstName!: string;
 
   @Column()
-  lastName: string;
+  lastName!: string;
 
   @Column({ type: 'varchar', nullable: true })
-  CNP: string | null;
+  CNP!: string | null;
 
   @Column()
-  email: string;
+  email!: string;
 
   @Column()
-  identificationCode: string;
+  identificationCode!: string;
 
   @Column()
-  matriculationYear: string;
+  matriculationYear!: string;
 
   @Column()
-  promotion: string;
+  promotion!: string;
 
   @Column()
-  group: string;
+  group!: string;
 
   @Column({ type: 'enum', enum: FundingForm })
-  fundingForm: FundingForm;
+  fundingForm!: FundingForm;
 
   @ManyToOne(() => StudyProgram, { nullable: true, onDelete: 'SET NULL' })
-  specialization: StudyProgram | null;
+  specialization!: StudyProgram | null;
 
   @CreateDateColumn()
-  createdAt: Date;
+  createdAt!: Date;
 }

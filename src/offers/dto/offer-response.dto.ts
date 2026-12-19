@@ -5,24 +5,24 @@ import { UserResponseDto } from "../../users/dto/user-response.dto";
 export class OfferResponseDto {
 
   @Expose()
-  id: number;
+  id!: number;
 
   @Expose()
-  description: string;
+  description!: string;
 
   @Expose()
-  limit: number;
+  limit!: number;
 
   @Expose()
-  takenSeats: number;
+  takenSeats!: number;
 
   @Expose()
-  teacher: UserResponseDto;
+  teacher!: UserResponseDto;
 
   @Expose()
   @Type(() => TopicResponseDto)
-  topics: TopicResponseDto[];
+  topics!: TopicResponseDto[];
 
   @Expose()
-  pendingApplicationCount: number;
+  pendingApplicationCount!: number;
 }

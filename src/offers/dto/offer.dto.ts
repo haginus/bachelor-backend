@@ -4,22 +4,22 @@ export class OfferDto {
 
   @IsInt()
   @Min(1)
-  limit: number;
+  limit!: number;
 
   @IsInt()
   @IsNotEmpty()
-  domainId: number;
+  domainId!: number;
 
   @IsArray()
   @ArrayMinSize(1)
   @IsInt({ each: true })
-  topicIds: number[];
+  topicIds!: number[];
 
   @IsOptional()
   @IsString()
   @MaxLength(1024)
-  description: string;
+  description?: string;
 
-  teacherId: number;
+  teacherId!: number;
 
 }

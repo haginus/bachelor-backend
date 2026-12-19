@@ -7,48 +7,48 @@ export class SignUpRequestDto {
   @IsString()
   @IsNotEmpty()
   @TrimString()
-  firstName: string;
+  firstName!: string;
  
   @IsString()
   @IsNotEmpty()
   @TrimString()
-  lastName: string;
+  lastName!: string;
 
   @IsOptional()
   @IsNumberString()
   @TrimString()
-  CNP: string | null;
+  CNP?: string | null;
 
   @IsEmail()
   @IsNotEmpty()
   @TrimString()
-  email: string;
+  email!: string;
 
   @IsString()
   @IsNotEmpty()
   @TrimString()
-  identificationCode: string;
+  identificationCode!: string;
 
   @IsNumberString()
   @IsNotEmpty()
   @TrimString()
-  matriculationYear: string;
+  matriculationYear!: string;
 
   @IsNumberString()
   @IsNotEmpty()
   @TrimString()
-  promotion: string;
+  promotion!: string;
 
   @IsNumberString()
   @IsNotEmpty()
   @TrimString()
-  group: string;
+  group!: string;
 
   @IsEnum(FundingForm)
   @IsNotEmpty()
-  fundingForm: FundingForm;
+  fundingForm!: FundingForm;
 
   @IsNotEmpty()
   @IsInt()
-  specializationId: number;
+  specializationId!: number;
 }

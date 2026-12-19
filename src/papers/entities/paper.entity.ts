@@ -16,58 +16,58 @@ import { truncateNumber } from "../../document-generation/utils";
 export class Paper {
   
   @PrimaryGeneratedColumn()
-  id: number;
+  id!: number;
 
   @Column()
-  title: string;
+  title!: string;
 
   @Column({ type: 'varchar', length: 1024 })
-  description: string;
+  description!: string;
 
   @Column({ type: 'enum', enum: PaperType })
-  type: PaperType;
+  type!: PaperType;
 
   @Column({ type: 'boolean', nullable: true })
-  isValid: boolean | null;
+  isValid!: boolean | null;
 
   @Column({ type: 'datetime', nullable: true })
-  scheduledGrading: Date | null;
+  scheduledGrading!: Date | null;
 
   @Column('int')
   @Index()
-  enrollmentId: number;
+  enrollmentId!: number;
 
   @Column('int', { nullable: true })
-  teacherId: number;
+  teacherId!: number;
 
   @Column('int', { nullable: true })
-  committeeId: number;
+  committeeId!: number;
 
   @ManyToMany(() => Topic, { onDelete: 'CASCADE' })
   @JoinTable({ name: 'paper_topics' })
-  topics: Topic[];
+  topics!: Topic[];
 
   // This is actually a OneToOne relation, but because of soft delete, we need to allow multiple papers to be linked to the same enrollment
   @ManyToOne(() => Enrollment, (enrollment) => enrollment.paper, { onDelete: 'CASCADE', orphanedRowAction: 'soft-delete' })
   @JoinColumn({ name: 'enrollmentId' })
-  enrollment: Enrollment;
+  enrollment!: Enrollment;
 
   @ManyToOne(() => User, (teacher) => teacher.papers, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'teacherId' })
-  teacher: User;
+  teacher!: User;
 
   @ManyToOne(() => Committee, committee => committee.papers, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'committeeId' })
-  committee: Committee | null;
+  committee!: Committee | null;
 
   @OneToMany(() => Document, (document) => document.paper)
-  documents: Document[];
+  documents!: Document[];
 
   @OneToMany(() => DocumentReuploadRequest, documentReuploadRequest => documentReuploadRequest.paper)
-  documentReuploadRequests: DocumentReuploadRequest[];
+  documentReuploadRequests!: DocumentReuploadRequest[];
 
   @OneToMany(() => PaperGrade, paperGrade => paperGrade.paper)
-  grades: PaperGrade[];
+  grades!: PaperGrade[];
 
   @Expose()
   get gradeAverage(): number | null | undefined {
@@ -85,16 +85,16 @@ export class Paper {
       from: (value: any) => plainToInstance(RequiredDocumentDto, value, { excludeExtraneousValues: true }),
     },
   })
-  requiredDocuments: RequiredDocumentDto[];
+  requiredDocuments!: RequiredDocumentDto[];
 
   @CreateDateColumn()
-  createdAt: Date;
+  createdAt!: Date;
 
   @UpdateDateColumn()
-  updatedAt: Date;
+  updatedAt!: Date;
 
   @DeleteDateColumn()
-  deletedAt: Date;
+  deletedAt!: Date;
 
   getMissingRequiredDocuments(): RequiredDocumentDto[] {
     const documentsByName = groupBy(this.documents, document => document.name);

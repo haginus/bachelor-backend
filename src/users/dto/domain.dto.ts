@@ -10,20 +10,20 @@ export class DomainDto {
   @IsString()
   @TrimString()
   @IsNotEmpty()
-  name: string;
+  name!: string;
 
   @IsEnum(DomainType)
-  type: DomainType;
+  type!: DomainType;
 
   @IsEnum(PaperType)
-  paperType: PaperType;
+  paperType!: PaperType;
 
   @IsBoolean()
-  hasWrittenExam: boolean;
+  hasWrittenExam!: boolean;
 
   @IsArray()
   @IsNotEmpty()
   @Type(() => StudyProgramDto)
-  studyPrograms: StudyProgramDto[];
+  studyPrograms!: StudyProgramDto[];
 
 }

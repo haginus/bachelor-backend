@@ -7,28 +7,28 @@ import { Expose } from "class-transformer";
 export class Submission {
   
   @PrimaryGeneratedColumn()
-  id: number;
+  id!: number;
 
   @Column()
-  isSubmitted: boolean;
+  isSubmitted!: boolean;
 
   @Column({ nullable: true })
-  submittedAt: Date;
+  submittedAt!: Date;
 
   @Column('int')
   @Index()
-  enrollmentId: number;
+  enrollmentId!: number;
 
   // This is actually a OneToOne relation, but because of soft delete, we need to allow multiple submissions to be linked to the same enrollment
   @ManyToOne(() => Enrollment, (enrollment) => enrollment.submission, { onDelete: 'CASCADE', orphanedRowAction: 'soft-delete' })
   @JoinColumn({ name: 'enrollmentId' })
-  enrollment: Enrollment;
+  enrollment!: Enrollment;
 
   @Expose({ groups: ['writtenExamGradesPublic', 'logs'] })
   @OneToOne(() => WrittenExamGrade, grade => grade.submission)
-  writtenExamGrade: WrittenExamGrade;
+  writtenExamGrade!: WrittenExamGrade;
 
   @DeleteDateColumn()
-  deletedAt: Date | null;
+  deletedAt!: Date | null;
 
 }

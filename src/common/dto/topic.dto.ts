@@ -6,6 +6,6 @@ export class TopicDto {
   @IsNotEmpty()
   @IsString()
   @TrimString()
-  name: string;
+  name!: string;
   
 }

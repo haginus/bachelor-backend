@@ -6,16 +6,16 @@ export class GradePaperDto {
   @IsInt()
   @Min(1)
   @Max(10)
-  forPaper: number;
+  forPaper!: number;
 
   @IsInt()
   @Min(1)
   @Max(10)
-  forPresentation: number;
+  forPresentation!: number;
 
   @IsIntId()
-  paperId: number;
+  paperId!: number;
 
-  committeeId: number;
+  committeeId!: number;
 
 }

@@ -2,11 +2,11 @@ import { IsBoolean, IsNotEmpty, IsNumber, IsOptional, Max, Min } from "class-val
 
 export class ValidatePaperDto {
 
-  paperId: number;
+  paperId!: number;
 
   @IsNotEmpty()
   @IsBoolean()
-  isValid: boolean;
+  isValid!: boolean;
 
   @IsOptional()
   @IsBoolean()
@@ -16,6 +16,6 @@ export class ValidatePaperDto {
   @IsNumber()
   @Min(5)
   @Max(10)
-  generalAverage: number;
+  generalAverage?: number;
 
 }

@@ -4,24 +4,24 @@ import { User } from "./user.entity";
 @Entity()
 export class ActivationToken {
   @PrimaryGeneratedColumn()
-  id: number;
+  id!: number;
 
   @Column()
   @Index({ unique: true })
-  token: string;
+  token!: string;
 
   @Column()
-  userId: number;
+  userId!: number;
 
   @Column({ default: false })
-  used: boolean;
+  used!: boolean;
 
   @ManyToOne(() => User, { onDelete: 'CASCADE' })
-  user: User;
+  user!: User;
 
   @CreateDateColumn()
-  createdAt: Date;
+  createdAt!: Date;
 
   @UpdateDateColumn()
-  updatedAt: Date;
+  updatedAt!: Date;
 }

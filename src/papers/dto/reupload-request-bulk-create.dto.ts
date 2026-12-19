@@ -6,25 +6,25 @@ import { IsIntId } from "../../lib/decorators/is-int-id.decorator";
 export class DocumentReuploadRequestBulkCreateDto {
 
   @IsIntId()
-  paperId: number;
+  paperId!: number;
 
   @ValidateNested({ each: true })
   @Type(() => DocumentReuploadRequestDto)
-  requests: DocumentReuploadRequestDto[];
+  requests!: DocumentReuploadRequestDto[];
 }
 
 class DocumentReuploadRequestDto {
 
   @IsString()
   @IsNotEmpty()
-  documentName: string;
+  documentName!: string;
 
   @IsOptional()
   @IsString()
   @ValidateIf((_, v) => v !== null)
-  comment: string | null;
+  comment?: string | null;
 
   @IsDate({ stripTime: true })
-  deadline: Date;
+  deadline!: Date;
 }
 

@@ -6,14 +6,14 @@ export class UploadDocumentDto {
 
   @IsString()
   @IsNotEmpty()
-  name: string;
+  name!: string;
 
   @IsEnum(DocumentType)
-  type: DocumentType;
+  type!: DocumentType;
 
   @IsIntId()
-  paperId: number;
+  paperId!: number;
 
-  file: Express.Multer.File;
+  file!: Express.Multer.File;
 
 }

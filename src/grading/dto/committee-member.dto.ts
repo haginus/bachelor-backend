@@ -5,8 +5,8 @@ export class CommitteeMemberDto {
 
   @IsNotEmpty()
   @IsInt()
-  teacherId: number;
+  teacherId!: number;
 
   @IsEnum(CommitteeMemberRole)
-  role: CommitteeMemberRole;
+  role!: CommitteeMemberRole;
 }

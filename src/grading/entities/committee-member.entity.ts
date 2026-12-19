@@ -8,21 +8,21 @@ import { PaperGrade } from "./paper-grade.entity";
 export class CommitteeMember {
   
   @PrimaryColumn()
-  committeeId: number;
+  committeeId!: number;
 
   @PrimaryColumn()
-  teacherId: number;
+  teacherId!: number;
 
   @Column({ type: 'enum', enum: CommitteeMemberRole })
-  role: CommitteeMemberRole;
+  role!: CommitteeMemberRole;
 
   @ManyToOne(() => Committee, committee => committee.members, { onDelete: 'CASCADE', orphanedRowAction: 'delete' })
-  committee: Committee;
+  committee!: Committee;
 
   @ManyToOne(() => User, teacher => teacher.committeeMemberships)
   @JoinColumn({ name: 'teacherId' })
-  teacher: User;
+  teacher!: User;
 
   @OneToMany(() => PaperGrade, paperGrade => paperGrade.committeeMember)
-  paperGrades: PaperGrade[];
+  paperGrades!: PaperGrade[];
 }

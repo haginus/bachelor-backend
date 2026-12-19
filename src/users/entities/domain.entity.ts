@@ -7,30 +7,30 @@ import { Offer } from "../../offers/entities/offer.entity";
 @Entity('domains')
 export class Domain {
   @PrimaryGeneratedColumn()
-  id: number;
+  id!: number;
 
   /** ID of the matching FMI Identity domain. Null until the domain is linked. */
   @Column({ type: 'varchar', length: 36, nullable: true, unique: true })
-  identityId: string | null;
+  identityId!: string | null;
 
   @Column()
-  name: string;
+  name!: string;
 
   @Column({ type: "enum", enum: DomainType })
-  type: DomainType;
+  type!: DomainType;
 
   /** Not available in FMI Identity, so it is missing until an administrator sets it. */
   @Column({ type: "enum", enum: PaperType, nullable: true })
-  paperType: PaperType | null;
+  paperType!: PaperType | null;
 
   @Column()
-  hasWrittenExam: boolean;
+  hasWrittenExam!: boolean;
 
   @OneToMany(() => StudyProgram, (studyProgram) => studyProgram.domain, { cascade: true })
-  studyPrograms: StudyProgram[];
+  studyPrograms!: StudyProgram[];
 
   @OneToMany(() => Offer, (offer) => offer.domain)
-  offers: Offer[];
+  offers!: Offer[];
 
   /** Students that have not graduated yet */
   @VirtualColumn({
@@ -42,7 +42,7 @@ export class Domain {
     `,
     select: false,
   })
-  studentCount: number;
+  studentCount!: number;
 
   @VirtualColumn({
     query: (alias) => `
@@ -52,5 +52,5 @@ export class Domain {
     `,
     select: false,
   })
-  offerCount: number;
+  offerCount!: number;
 }

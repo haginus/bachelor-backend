@@ -8,22 +8,22 @@ export class CommitteeDto {
   @IsNotEmpty()
   @IsString()
   @MaxLength(255)
-  name: string;
+  name!: string;
 
   @IsArray()
   @ArrayMinSize(1)
   @IsInt({ each: true })
-  domainIds: number[];
+  domainIds!: number[];
 
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => CommitteeActivityDayDto)
-  activityDays: CommitteeActivityDayDto[];
+  activityDays?: CommitteeActivityDayDto[];
 
   @IsArray()
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
   @Type(() => CommitteeMemberDto)
-  members: CommitteeMemberDto[];
+  members!: CommitteeMemberDto[];
 }

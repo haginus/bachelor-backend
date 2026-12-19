@@ -6,22 +6,22 @@ import { Expose } from "class-transformer";
 export class WrittenExamGrade {
 
   @PrimaryColumn()
-  submissionId: number;
+  submissionId!: number;
 
   @OneToOne(() => Submission, submission => submission.writtenExamGrade, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'submissionId' })
-  submission: Submission;
+  submission!: Submission;
 
   @Expose({ groups: ['writtenExamGradesPublic', 'logs'] })
   @Column('int')
-  initialGrade: number;
+  initialGrade!: number;
 
   @Column({ default: false })
-  isDisputed: boolean;
+  isDisputed!: boolean;
 
   @Expose({ groups: ['writtenExamDisputedGradesPublic', 'logs'] })
   @Column('int', { nullable: true })
-  disputeGrade: number;
+  disputeGrade!: number;
 
   @Expose({ groups: ['writtenExamDisputedGradesPublic', 'logs'] })
   get finalGrade(): number {

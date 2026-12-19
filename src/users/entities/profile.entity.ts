@@ -6,7 +6,7 @@ import { Exclude } from "class-transformer";
 export class Profile {
   @Exclude()
   @PrimaryGeneratedColumn()
-  id: number;
+  id!: number;
 
   @Column({ nullable: true })
   bio?: string;
@@ -19,6 +19,6 @@ export class Profile {
 
   @OneToOne(() => User, user => user.profile, { onDelete: 'CASCADE' })
   @JoinColumn()
-  user: User;
+  user!: User;
 
 }

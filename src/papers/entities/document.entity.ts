@@ -9,44 +9,44 @@ import { Exclude } from "class-transformer";
 export class Document {
 
   @PrimaryGeneratedColumn()
-  id: number;
+  id!: number;
 
   @Column()
-  name: string;
+  name!: string;
 
   @Column('varchar')
-  category: DocumentCategory;
+  category!: DocumentCategory;
 
   @Column({ type: 'enum', enum: DocumentType })
-  type: DocumentType;
+  type!: DocumentType;
 
   @Column()
-  mimeType: string;
+  mimeType!: string;
 
   @Exclude()
   @Column('simple-json')
-  meta: Record<string, any>;
+  meta!: Record<string, any>;
 
   @Column('int', { nullable: true })
-  uploadedById: number | null;
+  uploadedById!: number | null;
 
   @Column('int')
-  paperId: number;
+  paperId!: number;
 
   @ManyToOne(() => Paper, (paper) => paper.documents, { onDelete: 'CASCADE' })
-  paper: Paper;
+  paper!: Paper;
 
   @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'uploadedById' })
-  uploadedBy: User | null;
+  uploadedBy!: User | null;
 
   @CreateDateColumn()
-  createdAt: Date;
+  createdAt!: Date;
 
   @UpdateDateColumn()
-  updatedAt: Date;
+  updatedAt!: Date;
 
   @DeleteDateColumn()
-  deletedAt: Date;
+  deletedAt!: Date;
 
 }

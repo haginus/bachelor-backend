@@ -35,7 +35,7 @@ export class LogQueryDto extends PaginatedQueryDto {
   @Type(() => Number)
   @Max(100)
   // @ts-ignore
-  override limit: number;
+  override limit!: number;
 
   @IsClause({ allowNull: false, allowNegative: true, checkValue: value => isEnum(value, LogName) })
   name?: ValueContainer<LogName>[];
@@ -86,12 +86,12 @@ function transformClause(
   }
 }
 
-function IsClauseValidator(options: ClauseOptions, validationOptions?: ValidationOptions) {
-  return function (object: Object, propertyName: string) {
+function IsClauseValidator(options: ClauseOptions, validationOptions?: ValidationOptions): PropertyDecorator {
+  return (object, propertyName) => {
     registerDecorator({
       name: 'isClauseValidator',
       target: object.constructor,
-      propertyName: propertyName,
+      propertyName: propertyName as string,
       constraints: [options],
       options: validationOptions,
       validator: {
@@ -107,7 +107,7 @@ function IsClauseValidator(options: ClauseOptions, validationOptions?: Validatio
           });
         },
         defaultMessage() {
-          return `${propertyName}: Una sau mai multe valori sunt incorecte.`;
+          return `${propertyName as string}: Una sau mai multe valori sunt incorecte.`;
         }
       },
     });

@@ -4,22 +4,22 @@ import { ProfileResponseDto } from "./profile-response.dto";
 export class UserResponseDto {
 
   @Expose()
-  id: number;
+  id!: number;
 
   @Expose()
-  firstName: string;
+  firstName!: string;
 
   @Expose()
-  lastName: string;
+  lastName!: string;
 
   @Expose()
-  fullName: string;
+  fullName!: string;
 
   @Expose()
-  email: string;
+  email!: string;
 
   @Expose()
   @Type(() => ProfileResponseDto)
-  profile: ProfileResponseDto;
+  profile!: ProfileResponseDto;
 
 }
