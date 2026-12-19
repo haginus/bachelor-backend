@@ -3,9 +3,12 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { TEACHER_COUNTERS, TeacherCounter, teacherCounterQueries, User } from "../entities/user.entity";
 import { Enrollment } from "../entities/enrollment.entity";
 import { Brackets, EntityManager, FindOptionsRelations, In, Repository, SelectQueryBuilder, DataSource, IsNull } from "typeorm";
-import { isUndefined, omitBy } from "lodash";
-import { CreateUserDto } from "../dto/create-user.dto";
-import { UpdateUserDto } from "../dto/update-user.dto";
+import { isEqual, isUndefined, omitBy } from "lodash";
+import { SaveUserDto } from "../dto/save-user.dto";
+import { UserDto } from "../dto/user.dto";
+import { ADDRESS_FIELDS, fillFields, PLACE_OF_BIRTH_FIELDS } from "../user-details";
+import { Paper } from "../../papers/entities/paper.entity";
+import { CommitteeMember } from "../../grading/entities/committee-member.entity";
 import { UserQueryDto, UserSortField } from "../dto/user-query.dto";
 import { UserLookupQueryDto, UserLookupResult } from "../dto/user-lookup.dto";
 import { EnrollmentsService } from "./enrollments.service";
@@ -243,16 +246,17 @@ export class UsersService {
   }
 
   /**
-   * Creates a user with staff roles, an enrollment, or both, and sends them an activation email.
-   * Accounts are never deleted, so if a disabled one has the same email address it is enabled again.
+   * Creates a user with at least one role, and sends them an activation email.
+   * Accounts are never erased, so if a deleted one has the same email address it is enabled again.
    * It has to be activated like a new account.
    */
-  async create({ roles: staffRoles = [], enrollment, ...details }: CreateUserDto, requestUser?: RequestUser): Promise<User> {
-    if(staffRoles.length > 0) {
-      this.checkIsAdmin(requestUser);
-    } else if(!enrollment) {
-      throw new BadRequestException(translate('errors.users.roleOrEnrollmentRequired'));
+  async create({ roles, enrollments = [], ...details }: SaveUserDto, requestUser?: RequestUser): Promise<User> {
+    roles ??= [UserType.Student];
+    if(roles.length === 0) {
+      throw new BadRequestException(translate('errors.users.roleRequired'));
     }
+    this.checkRoles(roles, [], enrollments.length, requestUser);
+    const staffRoles = roles.filter(isStaffRole);
     const user = await this.dataSource.transaction(async manager => {
       const existingUser = await manager.findOne(User, { where: { email: details.email }, relations: { enrollments: true } });
       if(existingUser && !existingUser.disabledAt) {
@@ -262,18 +266,17 @@ export class UsersService {
         // It was disabled because the FMI Identity account is gone
         throw new BadRequestException(translate('errors.users.managedByIdentity'));
       }
-      const isStudent = !!enrollment || !!existingUser?.enrollments.length;
       const { enrollments: _, ...existingDetails } = existingUser || {};
       const user = await manager.save(manager.create(User, {
         ...existingDetails,
         ...omitBy(details, isUndefined),
-        roles: this.getRoles(staffRoles, isStudent),
+        roles,
         validated: this.isValidatedByDefault(staffRoles),
         passwordHash: null,
         disabledAt: null,
       }));
-      await this.loggerService.log({ name: LogName.UserCreated, userId: user.id, meta: { payload: { ...details, roles: staffRoles } } }, { user: requestUser, manager });
-      if(enrollment) {
+      await this.loggerService.log({ name: LogName.UserCreated, userId: user.id, meta: { payload: { ...details, roles } } }, { user: requestUser, manager });
+      for(const { id: _, ...enrollment } of enrollments) {
         await this.enrollmentsService.create(user.id, enrollment, requestUser, manager);
       }
       await this.sendActivationEmail(user, manager);
@@ -282,18 +285,14 @@ export class UsersService {
     return this.findOneDetailed(user.id);
   }
 
-  /** The details of users linked to FMI Identity are managed there, so only their staff roles can change. */
-  async update(id: number, { roles: staffRoles, ...details }: UpdateUserDto, requestUser?: RequestUser): Promise<{ result: User; documentsGenerated: boolean; }> {
+  /** Saves everything at once: if a part of it cannot be saved, nothing changes. */
+  async update(id: number, { roles, enrollments, ...details }: SaveUserDto, requestUser?: RequestUser): Promise<{ result: User; documentsGenerated: boolean; }> {
     const user = await this.findOneDetailed(id);
-    const changes = omitBy(details, (value, key) => value === undefined || value === user[key as keyof User]) as Partial<User>;
-    const hasChanges = Object.keys(changes).length > 0;
-    if(staffRoles) {
-      this.checkIsAdmin(requestUser);
-    }
-    if(hasChanges) {
-      if(user.identityId) {
-        throw new BadRequestException(translate('errors.users.managedByIdentity'));
-      }
+    this.checkNotManagedByIdentity(user);
+    this.checkNotDeleted(user);
+    const changes = this.getDetailChanges(user, details);
+    const hasDetailChanges = Object.keys(changes).length > 0;
+    if(hasDetailChanges) {
       this.checkCanEditDetails(user, requestUser);
       if(user.enrollments.some(enrollment => this.enrollmentsService.isLocked(enrollment))) {
         throw new BadRequestException(translate('errors.enrollments.validatedPaperReadOnly'));
@@ -302,22 +301,92 @@ export class UsersService {
     if(changes.email) {
       await this.checkEmailExists(changes.email, id);
     }
-    if(staffRoles) {
-      changes.roles = this.getRoles(staffRoles, user.roles.includes(UserType.Student));
-      changes.validated = user.validated || this.isValidatedByDefault(staffRoles);
+    roles ??= user.roles;
+    if(!roles.includes(UserType.Student)) {
+      // Without the role, the enrollments are removed
+      enrollments ??= [];
     }
-    if(Object.keys(changes).length > 0) {
-      await this.dataSource.transaction(async manager => {
-        await manager.update(User, id, changes);
-        await this.loggerService.log({ name: LogName.UserUpdated, userId: id, meta: { payload: { ...details, roles: staffRoles } } }, { user: requestUser, manager });
-      });
+    this.checkRoles(roles, user.roles, (enrollments ?? user.enrollments).length, requestUser);
+    if(!isEqual([...roles].sort(), [...user.roles].sort())) {
+      changes.roles = roles;
+      changes.validated = user.validated || this.isValidatedByDefault(roles.filter(isStaffRole));
     }
-    const documentsGenerated = hasChanges && await this.enrollmentsService.refreshDocuments(user.enrollments);
-    return { result: await this.findOneDetailed(id), documentsGenerated };
+    const enrollmentsChanged = await this.dataSource.transaction(async manager => {
+      const enrollmentsChanged = !!enrollments && await this.enrollmentsService.replaceAll(user, enrollments, manager, requestUser);
+      if(Object.keys(changes).length > 0) {
+        await manager.save(manager.create(User, { id, ...changes }));
+        await this.loggerService.log({ name: LogName.UserUpdated, userId: id, meta: { payload: changes } }, { user: requestUser, manager });
+      }
+      return enrollmentsChanged;
+    });
+    const result = await this.findOneDetailed(id);
+    const documentsGenerated = (hasDetailChanges || enrollmentsChanged) && await this.enrollmentsService.refreshDocuments(result.enrollments);
+    return { result, documentsGenerated };
   }
 
-  private getRoles(staffRoles: StaffRole[], isStudent: boolean): UserType[] {
-    return isStudent ? [...staffRoles, UserType.Student] : [...staffRoles];
+  private getDetailChanges(user: User, { address, placeOfBirth, ...details }: UserDto): Partial<User> {
+    const changes = omitBy(details, (value, key) => value === undefined || value === user[key as keyof User]) as Partial<User>;
+    if(address && !isEqual(fillFields(address, ADDRESS_FIELDS), fillFields(user.address, ADDRESS_FIELDS))) {
+      changes.address = fillFields(address, ADDRESS_FIELDS);
+    }
+    if(placeOfBirth && !isEqual(fillFields(placeOfBirth, PLACE_OF_BIRTH_FIELDS), fillFields(user.placeOfBirth, PLACE_OF_BIRTH_FIELDS))) {
+      changes.placeOfBirth = fillFields(placeOfBirth, PLACE_OF_BIRTH_FIELDS);
+    }
+    return changes;
+  }
+
+  /** Students are the users that have enrollments. Only administrators manage the other roles. */
+  private checkRoles(roles: UserType[], currentRoles: UserType[], enrollmentCount: number, requestUser?: RequestUser) {
+    const getStaffRoles = (roles: UserType[]) => roles.filter(isStaffRole).sort();
+    if(!isEqual(getStaffRoles(roles), getStaffRoles(currentRoles))) {
+      this.checkIsAdmin(requestUser);
+    }
+    const isStudent = roles.includes(UserType.Student);
+    if(isStudent && enrollmentCount === 0) {
+      throw new BadRequestException(translate('errors.users.enrollmentRequired'));
+    }
+    if(!isStudent && enrollmentCount > 0) {
+      throw new BadRequestException(translate('errors.users.studentRoleRequired'));
+    }
+  }
+
+  /**
+   * Blocks and hides the account. The record is kept, because logs and documents refer to it.
+   * Secretaries can only delete students that have no other role.
+   */
+  async delete(id: number, requestUser: RequestUser): Promise<void> {
+    const user = await this.findOneDetailed(id);
+    this.checkNotManagedByIdentity(user);
+    if(user.id === requestUser.id) {
+      throw new BadRequestException(translate('errors.users.ownAccount'));
+    }
+    if(requestUser.type !== UserType.Admin && !isEqual(user.roles, [UserType.Student])) {
+      throw new ForbiddenException(translate('errors.users.staffDeletion'));
+    }
+    this.checkNotDeleted(user);
+    await this.dataSource.transaction(async manager => {
+      if(await manager.existsBy(Paper, { teacherId: id })) {
+        throw new BadRequestException(translate('errors.users.hasPapers'));
+      }
+      if(await manager.existsBy(CommitteeMember, { teacherId: id })) {
+        throw new BadRequestException(translate('errors.users.hasCommittees'));
+      }
+      await this.enrollmentsService.replaceAll(user, [], manager, requestUser);
+      await manager.update(User, id, { disabledAt: new Date(), roles: [] });
+      await this.loggerService.log({ name: LogName.UserDeleted, userId: id, meta: { roles: user.roles } }, { user: requestUser, manager });
+    });
+  }
+
+  private checkNotDeleted(user: User) {
+    if(user.disabledAt) {
+      throw new NotFoundException(translate('errors.users.notFound'));
+    }
+  }
+
+  private checkNotManagedByIdentity(user: User) {
+    if(user.identityId) {
+      throw new BadRequestException(translate('errors.users.managedByIdentity'));
+    }
   }
 
   /** Teachers have to confirm their account, other staff members do not. */

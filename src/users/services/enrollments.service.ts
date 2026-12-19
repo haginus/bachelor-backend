@@ -4,6 +4,9 @@ import { DataSource, EntityManager, Repository } from "typeorm";
 import { Enrollment } from "../entities/enrollment.entity";
 import { User } from "../entities/user.entity";
 import { EnrollmentDto } from "../dto/enrollment.dto";
+import { UserEnrollmentDto } from "../dto/save-user.dto";
+import { Application } from "../../offers/entities/application.entity";
+import { Submission } from "../../grading/entities/submission.entity";
 import { StudyProgramsService } from "./study-programs.service";
 import { DocumentsService } from "../../papers/services/documents.service";
 import { RequiredDocumentsService } from "../../papers/services/required-documents.service";
@@ -78,14 +81,7 @@ export class EnrollmentsService {
   async update(userId: number, id: number, dto: EnrollmentDto, requestUser?: RequestUser): Promise<EnrollmentUpdateResult> {
     const enrollment = await this.findOneOfUser(userId, id);
     this.checkNotManagedByIdentity(enrollment.user);
-    const studyProgram = await this.studyProgramsService.findOne(dto.studyProgramId);
-    return this.save(enrollment, { ...dto, studyProgramId: studyProgram.id }, requestUser);
-  }
-
-  /** The overall average is not available in FMI Identity, so it can be changed for every student. */
-  async updateGeneralAverage(userId: number, id: number, generalAverage: number | null, requestUser?: RequestUser): Promise<EnrollmentUpdateResult> {
-    const enrollment = await this.findOneOfUser(userId, id);
-    return this.save(enrollment, { generalAverage }, requestUser);
+    return this.save(enrollment, dto, requestUser);
   }
 
   private async findOneOfUser(userId: number, id: number): Promise<Enrollment> {
@@ -96,20 +92,61 @@ export class EnrollmentsService {
     return enrollment;
   }
 
-  private async save(enrollment: Enrollment, changes: Partial<EnrollmentDto>, requestUser?: RequestUser): Promise<EnrollmentUpdateResult> {
+  private async save(enrollment: Enrollment, changes: EnrollmentDto, requestUser?: RequestUser): Promise<EnrollmentUpdateResult> {
+    await this.dataSource.transaction(manager => this.saveChanges(enrollment, changes, manager, requestUser));
+    const documentsGenerated = await this.refreshDocuments([enrollment]);
+    return { result: await this.findOne(enrollment.id), documentsGenerated };
+  }
+
+  private async saveChanges(enrollment: Enrollment, changes: EnrollmentDto, manager: EntityManager, requestUser?: RequestUser) {
     const { id, userId } = enrollment;
     if(this.isLocked(enrollment)) {
       throw new BadRequestException(translate('errors.enrollments.validatedPaperReadOnly'));
     }
-    await this.dataSource.transaction(async manager => {
-      if(changes.studyProgramId) {
-        await this.checkNotEnrolled(userId, changes.studyProgramId, manager, id);
+    if(changes.studyProgramId !== enrollment.studyProgramId) {
+      await this.studyProgramsService.findOne(changes.studyProgramId);
+      await this.checkNotEnrolled(userId, changes.studyProgramId, manager, id);
+    }
+    await manager.update(Enrollment, id, changes);
+    await this.loggerService.log({ name: LogName.UserUpdated, userId, meta: { enrollmentId: id, payload: { enrollment: changes } } }, { user: requestUser, manager });
+  }
+
+  /** Makes the enrollments of a user match the list: the ones that are not in it are removed. */
+  async replaceAll(user: User, dtos: UserEnrollmentDto[], manager: EntityManager, requestUser?: RequestUser): Promise<boolean> {
+    let hasChanges = false;
+    const findExisting = (id: number) => user.enrollments.find(enrollment => enrollment.id === id);
+    if(dtos.some(({ id }) => id && !findExisting(id))) {
+      throw new NotFoundException();
+    }
+    // Remove first: a student can have a single active enrollment in a study program
+    for(const enrollment of user.enrollments.filter(({ id }) => !dtos.some(dto => dto.id === id))) {
+      if(enrollment.paper) {
+        throw new BadRequestException(translate('errors.enrollments.hasPaper'));
       }
-      await manager.update(Enrollment, id, changes);
-      await this.loggerService.log({ name: LogName.UserUpdated, userId, meta: { enrollmentId: id, payload: { enrollment: changes } } }, { user: requestUser, manager });
-    });
-    const documentsGenerated = await this.refreshDocuments([enrollment]);
-    return { result: await this.findOne(id), documentsGenerated };
+      await this.archive(enrollment.id, manager);
+      await this.loggerService.log({ name: LogName.UserUpdated, userId: user.id, meta: { enrollmentId: enrollment.id, removed: true } }, { user: requestUser, manager });
+      hasChanges = true;
+    }
+    for(const { id, ...dto } of dtos) {
+      if(!id) {
+        await this.create(user.id, dto, requestUser, manager);
+        hasChanges = true;
+        continue;
+      }
+      const enrollment = findExisting(id)!;
+      if((Object.keys(dto) as (keyof EnrollmentDto)[]).some(field => dto[field] !== undefined && dto[field] !== enrollment[field])) {
+        await this.saveChanges(enrollment, dto, manager, requestUser);
+        hasChanges = true;
+      }
+    }
+    return hasChanges;
+  }
+
+  /** Hides an enrollment, along with what depends on it. Its paper has to be removed first. */
+  async archive(id: number, manager: EntityManager): Promise<void> {
+    await manager.delete(Application, { enrollmentId: id });
+    await manager.softDelete(Submission, { enrollmentId: id });
+    await manager.softDelete(Enrollment, id);
   }
 
   /** Once a paper is validated, the data printed in its documents cannot change anymore. */

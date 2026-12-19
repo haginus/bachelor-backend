@@ -210,6 +210,8 @@ export default {
     enrollments: {
       alreadyEnrolled:
         'The student is already enrolled in this study programme.',
+      hasPaper:
+        'The enrolment cannot be deleted because the student has a thesis. Remove the thesis from its supervisor first.',
       studyProgramRequired: 'A study programme is required.',
       validatedPaperReadOnly:
         'The student cannot be modified after their thesis has been validated.',
@@ -220,7 +222,16 @@ export default {
       activationEmailFailed: 'The activation email could not be sent.',
       topicRequired: 'Specify at least one topic.',
       someNotFound: 'One or more users were not found.',
-      roleOrEnrollmentRequired: 'Choose at least one role or add an enrolment.',
+      roleRequired: 'Choose at least one role.',
+      enrollmentRequired: 'Add at least one enrolment for the student.',
+      studentRoleRequired: 'Only students can have enrolments.',
+      ownAccount: 'You cannot delete your own account.',
+      staffDeletion:
+        'Only an administrator can delete users that have other roles besides student.',
+      hasPapers:
+        'This teacher cannot be deleted because they supervise theses. Move the theses to another teacher first.',
+      hasCommittees:
+        'This teacher cannot be deleted because they are part of committees.',
       staffDetailsReadOnly:
         'Only an administrator can modify the details of a staff member.',
       managedByIdentity:
@@ -282,6 +293,31 @@ export default {
       csvInvalid: 'The CSV file contains validation errors.',
     },
     property: {
+      address: 'Address',
+      placeOfBirth: 'Place of birth',
+      country: 'Country',
+      region: 'County/Sector',
+      locality: 'Locality',
+      street: 'Street',
+      number: 'Number',
+      building: 'Building',
+      stair: 'Stair',
+      floor: 'Floor',
+      apartment: 'Apartment',
+      civilStatus: 'Civil status',
+      ethnicity: 'Ethnicity',
+      landline: 'Landline',
+      mobile: 'Mobile phone',
+      personalEmail: 'Personal email',
+      fatherFirstName: 'Father’s first name',
+      motherFirstName: 'Mother’s first name',
+      parentInitial: 'Parent’s initial',
+      birthLastName: 'Surname at birth',
+      position: 'Position',
+      identityCardNumber: 'Identity card number',
+      passportNumber: 'Passport number',
+      residencePermitNumber: 'Residence permit number',
+      enrollments: 'Enrolments',
       acceptedMimeTypes: 'Accepted file types',
       activityDays: 'Committee activity days',
       addressLocality: 'Home locality',

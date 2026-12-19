@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Param, ParseIntPipe, Patch, Post, Put, Query, SerializeOptions, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Put, Query, SerializeOptions, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { instanceToPlain } from "class-transformer";
 import { ProfileDto } from "../dto/profile.dto";
@@ -6,13 +6,9 @@ import { ValidateUserDto } from "../dto/validate-user.dto";
 import { UserQueryDto } from "../dto/user-query.dto";
 import { UserLookupQueryDto } from "../dto/user-lookup.dto";
 import { UserImportDto, UserImportSpecificationQueryDto } from "../dto/user-import.dto";
-import { CreateUserDto } from "../dto/create-user.dto";
-import { UpdateUserDto } from "../dto/update-user.dto";
-import { EnrollmentDto } from "../dto/enrollment.dto";
-import { GeneralAverageDto } from "../dto/general-average.dto";
+import { SaveUserDto } from "../dto/save-user.dto";
 import { ProfilesService } from "../services/profiles.service";
 import { UsersService } from "../services/users.service";
-import { EnrollmentsService } from "../services/enrollments.service";
 import { UserImportsService } from "../services/user-imports.service";
 import { SessionSettingsService } from "../../common/services/session-settings.service";
 import { CurrentUser } from "../../auth/decorators/current-user.decorator";
@@ -28,7 +24,6 @@ export class UsersController {
 
   constructor(
     private readonly usersService: UsersService,
-    private readonly enrollmentsService: EnrollmentsService,
     private readonly userImportsService: UserImportsService,
     private readonly profilesService: ProfilesService,
     private readonly sessionSettingsService: SessionSettingsService,
@@ -119,7 +114,7 @@ export class UsersController {
   @SerializeOptions({ groups: ['full'] })
   @Post()
   async create(
-    @Body() dto: CreateUserDto,
+    @Body() dto: SaveUserDto,
     @CurrentUser() user: RequestUser,
   ) {
     return this.usersService.create(dto, user);
@@ -140,7 +135,7 @@ export class UsersController {
   @Put(':id')
   async update(
     @Param('id', ParseIntPipe) id: number,
-    @Body() dto: UpdateUserDto,
+    @Body() dto: SaveUserDto,
     @CurrentUser() user: RequestUser,
   ) {
     await this.findManagedUser(id, user);
@@ -148,38 +143,14 @@ export class UsersController {
   }
 
   @UserTypes([UserType.Admin, UserType.Secretary])
-  @SerializeOptions({ groups: ['full'] })
-  @Post(':id/enrollments')
-  async createEnrollment(
+  @Delete(':id')
+  @HttpCode(204)
+  async delete(
     @Param('id', ParseIntPipe) id: number,
-    @Body() dto: EnrollmentDto,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.enrollmentsService.create(id, dto, user);
-  }
-
-  @UserTypes([UserType.Admin, UserType.Secretary])
-  @SerializeOptions({ groups: ['full'] })
-  @Put(':id/enrollments/:enrollmentId')
-  async updateEnrollment(
-    @Param('id', ParseIntPipe) id: number,
-    @Param('enrollmentId', ParseIntPipe) enrollmentId: number,
-    @Body() dto: EnrollmentDto,
-    @CurrentUser() user: RequestUser,
-  ) {
-    return this.enrollmentsService.update(id, enrollmentId, dto, user);
-  }
-
-  @UserTypes([UserType.Admin, UserType.Secretary])
-  @SerializeOptions({ groups: ['full'] })
-  @Put(':id/enrollments/:enrollmentId/general-average')
-  async updateGeneralAverage(
-    @Param('id', ParseIntPipe) id: number,
-    @Param('enrollmentId', ParseIntPipe) enrollmentId: number,
-    @Body() { generalAverage }: GeneralAverageDto,
-    @CurrentUser() user: RequestUser,
-  ) {
-    return this.enrollmentsService.updateGeneralAverage(id, enrollmentId, generalAverage, user);
+    await this.findManagedUser(id, user);
+    await this.usersService.delete(id, user);
   }
 
   @UserTypes([UserType.Admin, UserType.Secretary])

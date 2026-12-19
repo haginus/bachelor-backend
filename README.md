@@ -104,23 +104,26 @@ these are also students. Teachers can search for students during the allocation 
 | `GET /users` | Paginated list with the active enrollments of each user. `role` and enrollment filters. |
 | `GET /users/lookup?role=teacher` | IDs and names only, to pick a teacher. |
 | `GET /users/:id` | All enrollments and, for teachers, their counters. |
-| `POST /users` | Personal details with staff `roles`, an `enrollment`, or both. |
-| `PUT /users/:id` | Personal details and, for administrators, staff `roles`. |
-| `POST /users/:id/enrollments`, `PUT /users/:id/enrollments/:enrollmentId` | Enrollments. |
-| `PUT /users/:id/enrollments/:enrollmentId/general-average` | Overall average, also for linked users. |
+| `POST /users` | Adds a user with personal details, `roles` and `enrollments`. |
+| `PUT /users/:id` | Saves the same data in one step. `enrollments` is the complete list: those with an `id` are updated, those without one are added and the missing ones are removed. Without `roles` or `enrollments`, these stay the same. |
+| `DELETE /users/:id` | Blocks and hides a user (see below). |
 | `POST /users/import`, `GET /users/import/specification` | CSV import for `role` `student` or `teacher`. |
 
-Users linked to FMI Identity (`identityId` is set) are managed there. Their details and enrollments
-are read-only here, including for CSV imports. Only two things can change: their staff `roles`, by
-administrators, and the overall average of an enrollment, which FMI Identity does not store.
+Users linked to FMI Identity (`identityId` is set) are managed there. They can only be viewed here:
+their details, roles and enrollments cannot be edited, they cannot be deleted, and CSV imports
+report an error for them. The overall average, which FMI Identity does not store, is set when the paper is validated.
 
-The `student` role is never set directly: it is added with the first enrollment.
+A user with the `student` role must have at least one enrollment. Removing the role also removes the
+enrollments (they are archived with `deletedAt`). An enrollment that has a paper cannot be removed. Secretaries only add students, and
+do not choose roles.
 
-Users are never deleted. Clearing the `roles` of a staff member removes their access. `disabledAt` blocks an account, and creating a user with the email
-address of a disabled account enables it again. When a new session begins, the enrollments of the
-students that passed get a `graduatedAt` date instead of being deleted.
+Deleting a user sets `disabledAt`, clears the `roles` and archives the enrollments. The record is
+kept, and adding a user with the same email address restores it. Users that have papers or are part
+of committees cannot be deleted, and neither can one's own account. Secretaries cannot delete
+students that also have other roles. When a new session begins, the enrollments of the students that
+passed get a `graduatedAt` date instead of being deleted.
 
-Personal details cannot be edited in this app. `POST /papers/:id/generate-documents` creates the
+Users cannot edit their own personal details. `POST /papers/:id/generate-documents` creates the
 registration documents from them and reports the ones that are missing.
 
 The sudo password is currently **not checked**: sudo endpoints accept any administrator.
@@ -183,8 +186,7 @@ One change is read and saved at a time (`IdentityLockService`), so older data ne
   study programs are linked by name, ignoring case and diacritics. Enrollments are linked by study
   program and enrollment number, or to the only active enrollment in the study program.
 - **Missing details:** an empty field in FMI Identity does not erase the value stored here.
-- **Roles:** none is removed automatically. A role removed here comes back if the person still has
-  it in FMI Identity.
+- **Roles:** none is removed automatically, and the roles of linked users cannot be edited here.
 - **Removed enrollments** are archived, unless they have a paper.
 - **Deleted users** are disabled and keep their data. A synchronization that would disable more than
   20% of the linked users stops instead.

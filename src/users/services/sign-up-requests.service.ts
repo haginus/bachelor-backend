@@ -9,7 +9,7 @@ import { User } from "../entities/user.entity";
 import { MailService } from "../../mail/mail.service";
 import { SignUpRequestPartialDto } from "../dto/sign-up-request-partial.dto";
 import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
-import { CreateUserDto } from "../dto/create-user.dto";
+import { SaveUserDto } from "../dto/save-user.dto";
 import { UsersService } from "./users.service";
 import { translate } from '../../i18n/translate';
 
@@ -74,12 +74,12 @@ export class SignUpRequestsService {
       throw new BadRequestException(translate('errors.signUpRequests.specializationRequired'));
     }
     const request = { ...signUpRequest, ...omitBy(additionalChanges, isUndefined) };
-    const userDto: CreateUserDto = {
+    const userDto: SaveUserDto = {
       firstName: request.firstName,
       lastName: request.lastName,
       cnp: request.CNP,
       email: request.email,
-      enrollment: {
+      enrollments: [{
         studyProgramId: specializationId,
         groupName: request.group,
         promotionYear: Number(request.promotion),
@@ -87,7 +87,7 @@ export class SignUpRequestsService {
         enrollmentYear: Number(request.matriculationYear),
         fundingForm: request.fundingForm,
         generalAverage: additionalChanges?.generalAverage ?? null,
-      },
+      }],
     };
     const user = await this.usersService.create(userDto, requestUser);
     await this.signUpRequestsRepository.remove(signUpRequest);

@@ -209,6 +209,8 @@ export default {
     enrollments: {
       alreadyEnrolled:
         'Studentul este deja înmatriculat la acest program de studii.',
+      hasPaper:
+        'Înmatricularea nu poate fi ștearsă, deoarece studentul are o lucrare. Rupeți întâi asocierea cu profesorul coordonator.',
       studyProgramRequired: 'Programul de studii este obligatoriu.',
       validatedPaperReadOnly:
         'Studentul nu poate fi modificat după validarea lucrării acestuia.',
@@ -219,7 +221,16 @@ export default {
       activationEmailFailed: 'Eroare la trimiterea email-ului de activare.',
       topicRequired: 'Precizați cel puțin o temă.',
       someNotFound: 'Unul sau mai mulți utilizatori nu au fost găsiți.',
-      roleOrEnrollmentRequired: 'Alegeți cel puțin un rol sau adăugați o înmatriculare.',
+      roleRequired: 'Alegeți cel puțin un rol.',
+      enrollmentRequired: 'Adăugați cel puțin o înmatriculare pentru student.',
+      studentRoleRequired: 'Doar studenții pot avea înmatriculări.',
+      ownAccount: 'Nu vă puteți șterge propriul cont.',
+      staffDeletion:
+        'Doar un administrator poate șterge utilizatori care au și alte roluri în afară de student.',
+      hasPapers:
+        'Acest profesor nu poate fi șters, deoarece coordonează lucrări. Mutați întâi lucrările la alt profesor.',
+      hasCommittees:
+        'Acest profesor nu poate fi șters, deoarece face parte din comisii.',
       staffDetailsReadOnly:
         'Doar un administrator poate modifica datele unui membru al personalului.',
       managedByIdentity:
@@ -286,6 +297,31 @@ export default {
       csvInvalid: 'Fișierul CSV conține erori de validare.',
     },
     property: {
+      address: 'Domiciliu',
+      placeOfBirth: 'Locul nașterii',
+      country: 'Țară',
+      region: 'Județ/Sector',
+      locality: 'Localitate',
+      street: 'Stradă',
+      number: 'Număr',
+      building: 'Bloc',
+      stair: 'Scară',
+      floor: 'Etaj',
+      apartment: 'Apartament',
+      civilStatus: 'Stare civilă',
+      ethnicity: 'Etnie',
+      landline: 'Telefon fix',
+      mobile: 'Telefon mobil',
+      personalEmail: 'E-mail personal',
+      fatherFirstName: 'Prenumele tatălui',
+      motherFirstName: 'Prenumele mamei',
+      parentInitial: 'Inițiala părintelui',
+      birthLastName: 'Numele de familie la naștere',
+      position: 'Funcție',
+      identityCardNumber: 'Serie și număr carte de identitate',
+      passportNumber: 'Număr pașaport',
+      residencePermitNumber: 'Număr permis de ședere',
+      enrollments: 'Înmatriculări',
       acceptedMimeTypes: 'Tipuri de fișiere acceptate',
       activityDays: 'Zilele de activitate ale comisiei',
       addressLocality: 'Localitatea de domiciliu',

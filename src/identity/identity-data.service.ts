@@ -2,8 +2,6 @@ import { ConflictException, Injectable, Logger } from "@nestjs/common";
 import { isEqual } from "lodash";
 import { EntityManager, FindOptionsWhere, In, IsNull } from "typeorm";
 import type { Domain as IdentityDomain, User as IdentityUser } from "@fmi-identity/sdk/node";
-import { Application } from "../offers/entities/application.entity";
-import { Submission } from "../grading/entities/submission.entity";
 import { LoggerService } from "../common/services/logger.service";
 import { LogName } from "../lib/enums/log-name.enum";
 import { DomainType } from "../lib/enums/domain-type.enum";
@@ -15,6 +13,8 @@ import { Domain } from "../users/entities/domain.entity";
 import { Enrollment } from "../users/entities/enrollment.entity";
 import { StudyProgram } from "../users/entities/study-program.entity";
 import { User } from "../users/entities/user.entity";
+import { EnrollmentsService } from "../users/services/enrollments.service";
+import { ADDRESS_FIELDS, fillFields, PLACE_OF_BIRTH_FIELDS } from "../users/user-details";
 import { translate } from "../i18n/translate";
 
 const USER_FIELDS = [
@@ -22,9 +22,6 @@ const USER_FIELDS = [
   'passportNumber', 'residencePermitNumber', 'personalEmail', 'fatherFirstName', 'motherFirstName', 'dateOfBirth',
   'civilStatus', 'citizenship', 'ethnicity', 'landline', 'mobile',
 ] as const satisfies (keyof User & keyof IdentityUser)[];
-
-const ADDRESS_FIELDS = ['country', 'region', 'locality', 'street', 'number', 'building', 'stair', 'floor', 'apartment'] as const;
-const PLACE_OF_BIRTH_FIELDS = ['country', 'region', 'locality'] as const;
 
 type IdentityEnrollment = IdentityUser['enrollments'][number];
 
@@ -40,7 +37,10 @@ export type UserSyncResult = { userId: number; action: 'created' | 'linked' | 'u
 @Injectable()
 export class IdentityDataService {
 
-  constructor(private readonly loggerService: LoggerService) {}
+  constructor(
+    private readonly loggerService: LoggerService,
+    private readonly enrollmentsService: EnrollmentsService,
+  ) {}
 
   private readonly logger = new Logger(IdentityDataService.name);
 
@@ -183,10 +183,10 @@ export class IdentityDataService {
       }
     }
     // These are replaced as a whole. Otherwise, the old apartment would be kept in a new address.
-    const address = getFilledObject(data.address, ADDRESS_FIELDS);
-    if(address && !isEqual(address, getFilledObject(user.address, ADDRESS_FIELDS))) changes.address = address;
-    const placeOfBirth = getFilledObject(data.placeOfBirth, PLACE_OF_BIRTH_FIELDS);
-    if(placeOfBirth && !isEqual(placeOfBirth, getFilledObject(user.placeOfBirth, PLACE_OF_BIRTH_FIELDS))) changes.placeOfBirth = placeOfBirth;
+    const address = fillFields(data.address, ADDRESS_FIELDS);
+    if(hasValues(address) && !isEqual(address, fillFields(user.address, ADDRESS_FIELDS))) changes.address = address;
+    const placeOfBirth = fillFields(data.placeOfBirth, PLACE_OF_BIRTH_FIELDS);
+    if(hasValues(placeOfBirth) && !isEqual(placeOfBirth, fillFields(user.placeOfBirth, PLACE_OF_BIRTH_FIELDS))) changes.placeOfBirth = placeOfBirth;
     return changes;
   }
 
@@ -260,12 +260,11 @@ export class IdentityDataService {
 
   /** Enrollments that have a paper are kept, because the paper and its submission depend on them. */
   private async removeEnrollment({ id }: Enrollment, manager: EntityManager): Promise<boolean> {
-    if(await manager.existsBy(Paper, { enrollmentId: id }) || await manager.existsBy(Submission, { enrollmentId: id })) {
+    if(await manager.existsBy(Paper, { enrollmentId: id })) {
       this.logger.warn(`Enrollment ${id} was removed from FMI Identity, but it has a paper, so it was kept.`);
       return false;
     }
-    await manager.delete(Application, { enrollmentId: id });
-    await manager.softDelete(Enrollment, id);
+    await this.enrollmentsService.archive(id, manager);
     return true;
   }
 
@@ -276,10 +275,6 @@ function isSameName(a: string, b: string): boolean {
   return normalize(a) === normalize(b);
 }
 
-/** Returns an object with every field, or null if none of them has a value. */
-function getFilledObject<K extends string>(object: Partial<Record<K, string | null>> | null | undefined, fields: readonly K[]) {
-  if(!object || !fields.some(field => object[field])) {
-    return null;
-  }
-  return Object.fromEntries(fields.map(field => [field, object[field] || null])) as Record<K, string | null>;
+function hasValues(object: Record<string, string | null>): boolean {
+  return Object.values(object).some(Boolean);
 }

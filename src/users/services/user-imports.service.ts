@@ -58,7 +58,7 @@ export class UserImportsService {
       };
       const existingUser = await this.usersService.findOneByEmailNullable(dto.email);
       if(!existingUser) {
-        const user = await this.usersService.create({ ...details, enrollment: enrollmentDto }, requestUser);
+        const user = await this.usersService.create({ ...details, enrollments: [enrollmentDto] }, requestUser);
         const enrollment = user.enrollments.find(enrollment => enrollment.studyProgramId === studyProgramId && !enrollment.graduatedAt)!;
         return { result: 'created', data: await this.enrollmentsService.findOne(enrollment.id) };
       }
