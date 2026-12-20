@@ -63,6 +63,11 @@ export class ExamSession {
     return new Date() < inclusiveDate(this.fileSubmissionEndDate);
   }
 
+  /** Students can look for a teacher earlier, but they only register in the year in which they finish their studies, or later. */
+  canRegister(promotionYear: number) {
+    return promotionYear <= Number(this.currentPromotion);
+  }
+
   canUploadSecretaryFiles() {
     return isDateInInclusiveRange(new Date(), this.fileSubmissionStartDate, this.fileSubmissionEndDate);
   }

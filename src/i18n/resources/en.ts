@@ -190,6 +190,8 @@ export default {
       notValidated:
         'The registration has not been checked.',
       alreadyRegistered: 'Registration has already been completed.',
+      notFinalYear:
+        'You can register starting with the year in which you finish your studies. The current session is for the class of {promotion}.',
       signedFormRequired: 'You must sign the registration form to register.',
       thesisUploadRequired: 'You must upload the thesis to register.',
       notRegistered: 'Registration has not been completed.',

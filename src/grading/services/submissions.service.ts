@@ -191,6 +191,10 @@ export class SubmissionsService {
       throw new BadRequestException(translate('errors.papers.notFound'));
     }
     if(user?.type === UserType.Student) {
+      const session = await this.sessionSettingsService.getSettings();
+      if(!session.canRegister(submission.enrollment.promotionYear)) {
+        throw new BadRequestException(translate('errors.submissions.notFinalYear', { promotion: session.currentPromotion }));
+      }
       if(!await this.documentsService.exists(submission.id, 'sign_up_form', 'signed')) {
         throw new BadRequestException(translate('errors.submissions.signedFormRequired'));
       }

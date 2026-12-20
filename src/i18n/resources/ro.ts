@@ -190,6 +190,8 @@ export default {
       notValidated:
         'Dosarul nu a fost verificat.',
       alreadyRegistered: 'Înscrierea s-a făcut deja.',
+      notFinalYear:
+        'Vă puteți înscrie începând cu anul în care finalizați studiile. Promoția sesiunii curente este {promotion}.',
       signedFormRequired:
         'Semnarea cererii de înscriere este obligatorie în vederea înscrierii.',
       thesisUploadRequired:
