@@ -68,7 +68,6 @@ export class User {
   @Column({ type: 'varchar', length: 32, nullable: true })
   parentInitial!: string | null;
 
-  /** Not available in FMI Identity. */
   @Expose({ groups: ['full'] })
   @Column({ type: 'varchar', length: 255, nullable: true })
   birthLastName!: string | null;

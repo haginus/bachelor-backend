@@ -51,7 +51,7 @@ export class Enrollment {
   @Column('int')
   enrollmentYear!: number;
 
-  /** Not available in FMI Identity. */
+  /** Named `fundingType` in FMI Identity. */
   @Expose({ groups: ['full'] })
   @Column({ type: 'enum', enum: FundingForm, nullable: true })
   fundingForm!: FundingForm | null;

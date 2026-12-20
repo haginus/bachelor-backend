@@ -18,9 +18,9 @@ import { ADDRESS_FIELDS, fillFields, PLACE_OF_BIRTH_FIELDS } from "../users/user
 import { translate } from "../i18n/translate";
 
 const USER_FIELDS = [
-  'firstName', 'lastName', 'title', 'position', 'email', 'language', 'parentInitial', 'cnp', 'identityCardNumber',
-  'passportNumber', 'residencePermitNumber', 'personalEmail', 'fatherFirstName', 'motherFirstName', 'dateOfBirth',
-  'civilStatus', 'citizenship', 'ethnicity', 'landline', 'mobile',
+  'firstName', 'lastName', 'title', 'position', 'email', 'language', 'birthLastName', 'parentInitial', 'cnp',
+  'identityCardNumber', 'passportNumber', 'residencePermitNumber', 'personalEmail', 'fatherFirstName', 'motherFirstName',
+  'dateOfBirth', 'civilStatus', 'citizenship', 'ethnicity', 'landline', 'mobile',
 ] as const satisfies (keyof User & keyof IdentityUser)[];
 
 type IdentityEnrollment = IdentityUser['enrollments'][number];
@@ -213,7 +213,7 @@ export class IdentityDataService {
     const studyPrograms = await manager.findBy(StudyProgram, { identityId: In(identityEnrollments.map(({ group }) => group.studyProgram.id)) });
     const studyProgramIds = new Map(studyPrograms.map(({ id, identityId }) => [identityId, id]));
 
-    for(const { id: identityId, group, enrollmentNumber, enrollmentYear } of identityEnrollments) {
+    for(const { id: identityId, group, enrollmentNumber, enrollmentYear, fundingType } of identityEnrollments) {
       const studyProgramId = studyProgramIds.get(group.studyProgram.id);
       if(!studyProgramId) {
         throw new Error(`Unknown FMI Identity study program: ${group.studyProgram.id}`);
@@ -225,6 +225,8 @@ export class IdentityDataService {
         promotionYear: group.promotionYear,
         enrollmentNumber,
         enrollmentYear,
+        // As with the user details, a missing value does not erase the one stored here
+        ...(fundingType && { fundingForm: fundingType }),
         deletedAt: null,
       };
       const enrollment = enrollments.find(enrollment => enrollment.identityId === identityId)

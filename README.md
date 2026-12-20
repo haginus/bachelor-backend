@@ -249,7 +249,8 @@ One change is read and saved at a time (`IdentityLockService`), so older data ne
   If the details match different people, nothing is linked and the conflict is reported. Domains and
   study programs are linked by name, ignoring case and diacritics. Enrollments are linked by study
   program and enrollment number, or to the only active enrollment in the study program.
-- **Missing details:** an empty field in FMI Identity does not erase the value stored here.
+- **Missing details:** an empty field in FMI Identity does not erase the value stored here. This includes the
+  funding type of enrollments.
 - **Roles:** none is removed automatically, and the roles of linked users cannot be edited here.
 - **Removed enrollments** are archived, unless they have a paper.
 - **Deleted users** are disabled and keep their data. A synchronization that would disable more than
