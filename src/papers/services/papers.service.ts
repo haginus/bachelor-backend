@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException, NotImplementedException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Paper } from "../entities/paper.entity";
 import { FindOptionsRelations, FindOptionsWhere, In, Repository, DataSource, IsNull, EntityManager } from "typeorm";
@@ -17,8 +17,6 @@ import { SessionSettingsService } from "../../common/services/session-settings.s
 import { deepDiff, inclusiveDate } from "../../lib/utils";
 import { TopicsService } from "../../common/services/topics.service";
 import { DocumentsService } from "./documents.service";
-import { ValidatePaperDto } from "../dto/validate-paper.dto";
-import { DocumentGenerationService } from "../../document-generation/services/document-generation.service";
 import { CreatePaperDto } from "../dto/create-paper.dto";
 import { MailService } from "../../mail/mail.service";
 import { RequiredDocumentsService } from "./required-documents.service";
@@ -28,8 +26,7 @@ import { LogName } from "../../lib/enums/log-name.enum";
 import { captureException } from "@sentry/nestjs";
 import { Submission } from "../../grading/entities/submission.entity";
 import { UpdatePaperDto } from "../dto/update-paper.dto";
-import { PaperDocumentArchiveQueryDto } from "../dto/paper-document-archive-query.dto";
-import { translate, translateString } from '../../i18n/translate';
+import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class PapersService {
@@ -39,7 +36,6 @@ export class PapersService {
     private readonly sessionSettingsService: SessionSettingsService,
     private readonly topicsService: TopicsService,
     private readonly documentsService: DocumentsService,
-    private readonly documentGenerationService: DocumentGenerationService,
     private readonly requiredDocumentsService: RequiredDocumentsService,
     private readonly dataSource: DataSource,
     private readonly mailService: MailService,
@@ -190,6 +186,13 @@ export class PapersService {
     if(query.studyProgramId) {
       qb.andWhere('studyProgram.id = :studyProgramId', { studyProgramId: query.studyProgramId });
     }
+    if(query.search) {
+      qb.andWhere(`(
+        paper.title LIKE :text
+        OR CONCAT(user.firstName, ' ', user.lastName) LIKE :text OR CONCAT(user.lastName, ' ', user.firstName) LIKE :text
+        OR CONCAT(teacher.firstName, ' ', teacher.lastName) LIKE :text OR CONCAT(teacher.lastName, ' ', teacher.firstName) LIKE :text
+      )`, { text: `%${query.search}%` });
+    }
     if(query.studentName) {
       qb.andWhere(
         `(CONCAT(user.firstName, ' ', user.lastName) LIKE :search OR CONCAT(user.lastName, ' ', user.firstName) LIKE :search)`,
@@ -203,26 +206,18 @@ export class PapersService {
     const qb = await this._getQueryBuilder(query);
     const count = await qb.getCount();
     if(query.sortBy) {
+      const direction = query.sortDirection.toUpperCase() as 'ASC' | 'DESC';
       if(query.sortBy === 'committee') {
-        qb.orderBy('committee.name', query.sortDirection.toUpperCase() as 'ASC' | 'DESC');
+        qb.orderBy('committee.name', direction);
+      } else if(query.sortBy === 'student' || query.sortBy === 'teacher') {
+        const alias = query.sortBy === 'student' ? 'user' : 'teacher';
+        qb.orderBy(`${alias}.lastName`, direction).addOrderBy(`${alias}.firstName`, direction);
       } else {
-        qb.orderBy(`paper.${query.sortBy}`, query.sortDirection.toUpperCase() as 'ASC' | 'DESC');
+        qb.orderBy(`paper.${query.sortBy}`, direction);
       }
     }
     const rows = await qb.skip(query.offset).take(query.limit).getMany();
     return { rows, count };
-  }
-
-  async exportDocumentsArchive(dto: PaperDocumentArchiveQueryDto) {
-    const paperFilters = dto.paperFilters || { sortBy: 'id', sortDirection: 'asc', limit: 0 };
-    paperFilters.minified = true;
-    const qb = await this._getQueryBuilder(paperFilters);
-    const rows = await qb.getMany();
-    const paperIds = rows.map(paper => paper.id);
-    return this.documentGenerationService.generatePaperDocumentsArchive(paperIds, {
-      documentNames: dto.documentNames,
-      groupStrategy: dto.groupStrategy,
-    });
   }
 
   async create(dto: CreatePaperDto, user?: RequestUser) {
@@ -400,62 +395,6 @@ export class PapersService {
     return this.findOne(paperId);
   }
 
-  async validate(dto: ValidatePaperDto, user?: RequestUser): Promise<Paper> {
-    const paper = await this.findOne(dto.paperId);
-    const { submission } = paper;
-    if(!submission.isSubmitted) {
-      throw new BadRequestException(translate('errors.papers.notRegistered'));
-    }
-    if(submission.isValid !== null) {
-      throw new BadRequestException(translate('errors.papers.alreadyValidated'));
-    }
-    if(dto.isValid) {
-      const generalAverage = dto.generalAverage || paper.enrollment.generalAverage;
-      if(!generalAverage || generalAverage < 5) {
-        throw new BadRequestException(translate('errors.papers.insufficientAverage'));
-      }
-      if(!dto.ignoreRequiredDocuments) {
-        const missingDocuments = submission.getMissingRequiredDocuments().filter(document => document.uploadBy === 'student');
-        if(missingDocuments.length > 0) {
-          throw new BadRequestException(translate('errors.papers.missingRequiredDocuments', { documents: missingDocuments.map(d => translateString(d.title)).join(', ') }));
-        }
-      }
-      const signUpForm = submission.documents.find(document => document.name === 'sign_up_form' && document.type === 'signed');
-      return this.dataSource.transaction(async manager => {
-        submission.isValid = true;
-        await manager.update(Submission, submission.id, { isValid: true });
-        await this.loggerService.log({ name: LogName.PaperValidated, submissionId: submission.id, paperId: paper.id }, { user, manager });
-        if(dto.generalAverage && dto.generalAverage !== paper.enrollment.generalAverage) {
-          paper.enrollment.generalAverage = generalAverage;
-          await manager.update(Enrollment, paper.enrollmentId, { generalAverage });
-          await this.loggerService.log({ 
-            name: LogName.UserUpdated,
-            userId: paper.enrollment.userId,
-            meta: {
-              enrollmentId: paper.enrollmentId,
-              changedFields: { generalAverage },
-            }
-          }, { user, manager });
-        }
-        if(signUpForm) {
-          const generationProps = await this.documentGenerationService.getStudentDocumentGenerationProps(paper.id, paper.enrollment.userId, manager);
-          const documentContent = await this.documentGenerationService.generatePaperDocument('sign_up_form', generationProps);
-          await this.documentsService.updateDocumentContent(signUpForm, paper.id, documentContent, manager);
-        }
-        return paper;
-      });
-    } else {
-      return this.dataSource.transaction(async manager => {
-        await this.unassign(paper, manager, user);
-        await this.unsubmit(paper, manager, user);
-        submission.isValid = false;
-        await manager.update(Submission, submission.id, { isValid: false });
-        await this.loggerService.log({ name: LogName.PaperInvalidated, submissionId: submission.id, paperId: paper.id }, { user, manager });
-        return paper;
-      });
-    }
-  }
-
   /** Removes the paper from its committee. */
   async unassign(paper: Paper, manager: EntityManager, user?: RequestUser) {
     if(paper.committee) {
@@ -466,25 +405,11 @@ export class PapersService {
     await manager.update(Paper, paper.id, { committee: null, scheduledGrading: null });
   }
 
-  private async unsubmit({ submission, enrollment }: Paper, manager: EntityManager, user?: RequestUser) {
+  async unsubmit({ submission, enrollment }: Paper, manager: EntityManager, user?: RequestUser) {
     if(!submission.isSubmitted) return;
     submission.isSubmitted = false;
     await manager.update(Submission, submission.id, { isSubmitted: false });
     await this.loggerService.log({ name: LogName.SubmissionUnsubmitted, userId: enrollment.userId, submissionId: submission.id }, { user, manager });
-  }
-
-  async undoValidation(paperId: number, user?: RequestUser): Promise<Paper> {
-    const paper = await this.findOne(paperId);
-    const { submission } = paper;
-    if(submission.isValid === null) {
-      throw new BadRequestException(translate('errors.papers.notValidated'));
-    }
-    return this.dataSource.transaction(async manager => {
-      submission.isValid = null;
-      await manager.update(Submission, submission.id, { isValid: null });
-      await this.loggerService.log({ name: LogName.PaperCancelledValidation, submissionId: submission.id, paperId: paper.id }, { user, manager });
-      return paper;
-    });
   }
 
   /** Removes a paper. The student stays registered, so that the documents that are still useful are kept for their next paper. */

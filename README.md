@@ -47,6 +47,11 @@ A submission is a student's registration for a session. It holds their documents
 they were accepted. It is kept if the student changes their paper, so they do not have to upload
 the same documents again.
 
+The papers page only shows which student works with which teacher. Staff check the documents and see
+the grades in submissions (`GET /submissions/overviews`). `SubmissionOverviewsService` calculates the
+grades in SQL, so that they can be filtered and sorted. It has to follow the same rules as
+`getExamResult`, which is used for catalogs and for the saved results.
+
 Starting a new session closes the active one without deleting anything:
 
 - the grades and the result of each student that took part are saved in `submission_result`;

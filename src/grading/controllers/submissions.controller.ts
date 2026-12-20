@@ -1,5 +1,7 @@
-import { Controller, Get, Param, ParseIntPipe, Post, Query, StreamableFile, UseInterceptors } from "@nestjs/common";
+import { Body, Controller, Get, Param, ParseIntPipe, Post, Query, SerializeOptions, StreamableFile, UseInterceptors } from "@nestjs/common";
 import { SubmissionsService } from "../services/submissions.service";
+import { SubmissionOverviewsService } from "../services/submission-overviews.service";
+import { SubmissionDocumentsArchiveQueryDto, SubmissionOverviewQueryDto, ValidateSubmissionDto } from "../dto/submission-overview.dto";
 import { SubmissionQueryDto } from "../dto/submission-query.dto";
 import { UserTypes } from "../../auth/decorators/user-types.decorator";
 import { UserType } from "../../lib/enums/user-type.enum";
@@ -13,6 +15,7 @@ export class SubmissionsController {
 
   constructor(
     private readonly submissionsService: SubmissionsService,
+    private readonly submissionOverviewsService: SubmissionOverviewsService,
   ) {}
 
   @UserTypes([UserType.Admin, UserType.Secretary])
@@ -20,6 +23,45 @@ export class SubmissionsController {
   @UseInterceptors(WrittenExamGradesSerializer)
   findAll(@Query() query: SubmissionQueryDto) {
     return this.submissionsService.findAll(query);
+  }
+
+  @UserTypes([UserType.Admin, UserType.Secretary])
+  @Get('overviews')
+  findAllOverviews(@Query() query: SubmissionOverviewQueryDto) {
+    return this.submissionOverviewsService.findAll(query);
+  }
+
+  @UserTypes([UserType.Admin, UserType.Secretary])
+  @SerializeOptions({ groups: ['full', 'writtenExamGradesPublic', 'writtenExamDisputedGradesPublic'] })
+  @Get('overviews/:id')
+  findOverview(@Param('id', ParseIntPipe) id: number) {
+    return this.submissionOverviewsService.findOne(id);
+  }
+
+  @UserTypes([UserType.Admin, UserType.Secretary])
+  @Get('export/zip')
+  async exportDocumentsArchive(@Query() query: SubmissionDocumentsArchiveQueryDto) {
+    const buffer = await this.submissionOverviewsService.exportDocumentsArchive(query);
+    return new StreamableFile(buffer, { type: 'application/zip', disposition: getContentDispositionHeader('Arhivă documente.zip') });
+  }
+
+  @UserTypes([UserType.Admin, UserType.Secretary])
+  @Post(':id/validate')
+  validate(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ValidateSubmissionDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.submissionsService.validate(id, dto, user);
+  }
+
+  @UserTypes([UserType.Admin, UserType.Secretary])
+  @Post(':id/undo-validation')
+  undoValidation(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.submissionsService.undoValidation(id, user);
   }
 
   @UserTypes([UserType.Admin, UserType.Secretary])

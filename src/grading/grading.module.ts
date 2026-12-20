@@ -15,6 +15,7 @@ import { SubmissionResult } from './entities/submission-result.entity';
 import { WrittenExamGrade } from './entities/written-exam-grade.entity';
 import { WrittenExamGradesService } from './services/written-exam-grades.service';
 import { SubmissionsService } from './services/submissions.service';
+import { SubmissionOverviewsService } from './services/submission-overviews.service';
 import { SubmissionsController } from './controllers/submissions.controller';
 import { WrittenExamController } from './controllers/written-exam.controller';
 import { CsvModule } from '../csv/csv.module';
@@ -51,6 +52,7 @@ import { PapersModule } from '../papers/papers.module';
   ],
   providers: [
     SubmissionsService,
+    SubmissionOverviewsService,
     WrittenExamGradesService,
     CommitteesService,
     PaperAutoAssignService,

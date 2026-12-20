@@ -7,7 +7,7 @@ export type ExamResult = Omit<SubmissionResult, 'submissionId' | 'submission'>;
 
 /** Lowest grade needed in each part, if there are two */
 export const PART_PASS_GRADE = 5;
-const AVERAGE_PASS_GRADE = 6;
+export const AVERAGE_PASS_GRADE = 6;
 
 /**
  * Calculates the result of the final examination. It needs the grades of the paper, the domain of

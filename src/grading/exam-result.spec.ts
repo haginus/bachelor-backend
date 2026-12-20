@@ -40,6 +40,11 @@ describe('getExamResult', () => {
     expect(getExamResult(createPaper({ hasWrittenExam: true, writtenExam: 5, paper: [7, 7, 6.98] }))).toMatchObject({ paperGrade: 6.99, average: 5.99, isPromoted: false });
   });
 
+  it('does not lose a digit because of floating point errors', () => {
+    expect(getExamResult(createPaper({ hasWrittenExam: true, writtenExam: 9, equivalated: ['paper', 7.12] }))).toMatchObject({ average: 8.06 });
+    expect(getExamResult(createPaper({ hasWrittenExam: false, paper: [8, 8, 8, 8, 9] }))).toMatchObject({ paperGrade: 8.2, average: 8.2 });
+  });
+
   it('has no average for students that were absent from a part', () => {
     expect(getExamResult(createPaper({ hasWrittenExam: true, writtenExam: 0, paper: [9] }))).toEqual({
       hasWrittenExam: true, writtenExamGrade: null, paperGrade: 9, average: null, isPromoted: false, equivalatedPart: null,

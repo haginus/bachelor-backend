@@ -36,7 +36,7 @@ export class StatisticsService {
     ]);
     return [
       { title: 'Participanți', content: participantCount, extra: `din care ${promotedCount} promovați` },
-      { title: 'Lucrări', content: paperCount, extra: `din care ${assignedPaperCount} atribuite`, sectionPath: 'papers' },
+      { title: 'Dosare', content: paperCount, extra: `din care ${assignedPaperCount} atribuite`, sectionPath: 'submissions' },
       { title: 'Comisii', content: committeeCount, sectionPath: 'committees' },
     ];
   }
@@ -81,7 +81,7 @@ export class StatisticsService {
       { title: 'Studenți', content: studentCount, extra: `din care ${validatedStudentCount} cu cont activ`, sectionPath: 'students' },
       { title: 'Profesori', content: teacherCount, extra: `din care ${validatedTeacherCount} cu cont activ`, sectionPath: 'teachers' },
       { title: 'Cereri de înregistrare', content: signUpRequestCount, sectionPath: 'sign-up-requests' },
-      { title: 'Lucrări', content: paperCount, extra: `din care ${assignedPaperCount} atribuite`, sectionPath: 'papers' },
+      { title: 'Dosare', content: paperCount, extra: `din care ${assignedPaperCount} atribuite`, sectionPath: 'submissions' },
       { title: 'Comisii', content: committeeCount, sectionPath: 'committees' },
       { title: 'Cereri de echivalare', content: pendingEquivalationCount, extra: 'în așteptare', sectionPath: 'equivalations' },
     ];

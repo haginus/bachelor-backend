@@ -116,18 +116,11 @@ export default {
         'The specified student already has an assigned thesis.',
       teacherNotFound: 'The specified teacher does not exist.',
       validatedPaperReadOnly:
-        'A thesis that has already been validated cannot be modified.',
+        'The thesis cannot be modified after the registration has been checked.',
       submissionDeadlinePassed:
         'The thesis cannot be modified after the submission deadline.',
       initialModificationRestriction:
         'The thesis cannot be modified during the first 7 days after its creation.',
-      notRegistered: 'The thesis has not been registered.',
-      alreadyValidated: 'The thesis has already been validated.',
-      insufficientAverage:
-        'The overall average must be at least 5 for the thesis to be validated.',
-      missingRequiredDocuments:
-        'The thesis does not include all required documents. Validation can proceed if this requirement is explicitly overridden. Missing: {documents}.',
-      notValidated: 'The thesis has not been validated.',
       doesNotExist: 'The thesis does not exist.',
       paperTypeNotSet:
         'The thesis type is not set for this field of study. Contact the administrator.',
@@ -142,7 +135,7 @@ export default {
       invalidMimeType:
         'The file’s MIME type is invalid. Accepted types: {mimeTypes}',
       generatedDocumentReadOnly: 'A generated document cannot be modified.',
-      invalidPaper: 'Documents cannot be uploaded for an invalid thesis.',
+      invalidPaper: 'Documents cannot be uploaded to a rejected registration.',
       invalidDocument: 'Invalid document.',
       invalidDocumentType: 'Invalid document type.',
       outsideModificationPeriod:
@@ -188,6 +181,14 @@ export default {
       invalidName: 'The specified file name is invalid.',
     },
     submissions: {
+      alreadyValidated:
+        'The registration has already been checked.',
+      insufficientAverage:
+        'The overall average must be at least 5 for the registration to be validated.',
+      missingRequiredDocuments:
+        'The registration does not include all required documents. Validation can proceed if this requirement is explicitly overridden. Missing: {documents}.',
+      notValidated:
+        'The registration has not been checked.',
       alreadyRegistered: 'Registration has already been completed.',
       signedFormRequired: 'You must sign the registration form to register.',
       thesisUploadRequired: 'You must upload the thesis to register.',
@@ -239,7 +240,7 @@ export default {
     documentReuploads: {
       notFound: 'The re-upload request with ID {id} was not found.',
       paperAlreadyValidated:
-        'Re-upload requests cannot be created for a thesis that has already been validated.',
+        'Re-upload requests cannot be created after the registration has been checked.',
     },
     reports: {
       archiveNotFound:
@@ -256,7 +257,7 @@ export default {
         'The enrolment cannot be deleted because the student has a thesis in a previous session.',
       studyProgramRequired: 'A study programme is required.',
       validatedPaperReadOnly:
-        'The student cannot be modified after their thesis has been validated.',
+        'The student cannot be modified after their registration has been checked.',
     },
     users: {
       notFound: 'The user was not found.',

@@ -13,7 +13,11 @@ import { LoggerService } from "../../common/services/logger.service";
 import { ExamPart } from "../../lib/enums/exam-part.enum";
 import { LogName } from "../../lib/enums/log-name.enum";
 import { DocumentsService } from "../../papers/services/documents.service";
-import { translate } from '../../i18n/translate';
+import { translate, translateString } from "../../i18n/translate";
+import { PapersService } from "../../papers/services/papers.service";
+import { DocumentGenerationService } from "../../document-generation/services/document-generation.service";
+import { Enrollment } from "../../users/entities/enrollment.entity";
+import { ValidateSubmissionDto } from "../dto/submission-overview.dto";
 
 /** For queries in which the domain is joined */
 const TAKES_WRITTEN_EXAM_SQL = `domain.hasWrittenExam = 1 AND (submission.equivalatedPart IS NULL OR submission.equivalatedPart <> 'written_exam')`;
@@ -25,6 +29,8 @@ export class SubmissionsService {
     @InjectRepository(Submission) private readonly submissionsRepository: Repository<Submission>,
     private readonly dataSource: DataSource,
     private readonly documentsService: DocumentsService,
+    private readonly papersService: PapersService,
+    private readonly documentGenerationService: DocumentGenerationService,
     private readonly loggerService: LoggerService,
     private readonly sessionSettingsService: SessionSettingsService,
   ) {}
@@ -218,6 +224,77 @@ export class SubmissionsService {
         submissionId: submission.id,
       }, { user, manager });
       return result;
+    });
+  }
+
+  /** Accepts or rejects the registration of a student, after its documents were checked. */
+  async validate(id: number, dto: ValidateSubmissionDto, user?: RequestUser): Promise<Submission> {
+    const paper = await this.papersService.findOneBySubmission(id);
+    const { submission } = paper;
+    if(!submission.isSubmitted) {
+      throw new BadRequestException(translate('errors.submissions.notRegistered'));
+    }
+    if(submission.isValid !== null) {
+      throw new BadRequestException(translate('errors.submissions.alreadyValidated'));
+    }
+    if(dto.isValid) {
+      const generalAverage = dto.generalAverage || paper.enrollment.generalAverage;
+      if(!generalAverage || generalAverage < 5) {
+        throw new BadRequestException(translate('errors.submissions.insufficientAverage'));
+      }
+      if(!dto.ignoreRequiredDocuments) {
+        const missingDocuments = submission.getMissingRequiredDocuments().filter(document => document.uploadBy === 'student');
+        if(missingDocuments.length > 0) {
+          throw new BadRequestException(translate('errors.submissions.missingRequiredDocuments', { documents: missingDocuments.map(d => translateString(d.title)).join(', ') }));
+        }
+      }
+      const signUpForm = submission.documents.find(document => document.name === 'sign_up_form' && document.type === 'signed');
+      return this.dataSource.transaction(async manager => {
+        submission.isValid = true;
+        await manager.update(Submission, submission.id, { isValid: true });
+        await this.loggerService.log({ name: LogName.PaperValidated, submissionId: submission.id, paperId: paper.id }, { user, manager });
+        if(dto.generalAverage && dto.generalAverage !== paper.enrollment.generalAverage) {
+          paper.enrollment.generalAverage = generalAverage;
+          await manager.update(Enrollment, paper.enrollmentId, { generalAverage });
+          await this.loggerService.log({ 
+            name: LogName.UserUpdated,
+            userId: paper.enrollment.userId,
+            meta: {
+              enrollmentId: paper.enrollmentId,
+              changedFields: { generalAverage },
+            }
+          }, { user, manager });
+        }
+        if(signUpForm) {
+          const generationProps = await this.documentGenerationService.getStudentDocumentGenerationProps(paper.id, paper.enrollment.userId, manager);
+          const documentContent = await this.documentGenerationService.generatePaperDocument('sign_up_form', generationProps);
+          await this.documentsService.updateDocumentContent(signUpForm, paper.id, documentContent, manager);
+        }
+        return submission;
+      });
+    } else {
+      return this.dataSource.transaction(async manager => {
+        await this.papersService.unassign(paper, manager, user);
+        await this.papersService.unsubmit(paper, manager, user);
+        submission.isValid = false;
+        await manager.update(Submission, submission.id, { isValid: false });
+        await this.loggerService.log({ name: LogName.PaperInvalidated, submissionId: submission.id, paperId: paper.id }, { user, manager });
+        return submission;
+      });
+    }
+  }
+
+  async undoValidation(id: number, user?: RequestUser): Promise<Submission> {
+    const paper = await this.papersService.findOneBySubmission(id);
+    const { submission } = paper;
+    if(submission.isValid === null) {
+      throw new BadRequestException(translate('errors.submissions.notValidated'));
+    }
+    return this.dataSource.transaction(async manager => {
+      submission.isValid = null;
+      await manager.update(Submission, submission.id, { isValid: null });
+      await this.loggerService.log({ name: LogName.PaperCancelledValidation, submissionId: submission.id, paperId: paper.id }, { user, manager });
+      return submission;
     });
   }
 

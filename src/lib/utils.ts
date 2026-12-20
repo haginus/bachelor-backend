@@ -171,5 +171,6 @@ export function getContentDispositionHeader(fileName: string): string {
 
 export function truncateNumber(number: number, decimalPlaces: number) {
   const factor = Math.pow(10, decimalPlaces);
-  return Math.floor(number * factor) / factor;
+  // Floating point errors would lose a digit: 8.06 * 100 is 805.9999999999999
+  return Math.floor(Number((number * factor).toFixed(6))) / factor;
 }

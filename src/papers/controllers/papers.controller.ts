@@ -6,14 +6,12 @@ import { UserTypes } from "../../auth/decorators/user-types.decorator";
 import { UserType } from "../../lib/enums/user-type.enum";
 import { PaperQueryDto } from "../dto/paper-query.dto";
 import { Paginated } from "../../lib/interfaces/paginated.interface";
-import { ValidatePaperDto } from "../dto/validate-paper.dto";
 import { DocumentGenerationService } from "../../document-generation/services/document-generation.service";
 import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { PaperExportQueryDto } from "../dto/paper-export-query.dto";
 import { PaperInterceptor } from "../../auth/interceptors/paper-serializer.interceptor";
 import { CreatePaperDto } from "../dto/create-paper.dto";
 import { UpdatePaperDto } from "../dto/update-paper.dto";
-import { PaperDocumentArchiveQueryDto } from "../dto/paper-document-archive-query.dto";
 import { getContentDispositionHeader } from "../../lib/utils";
 
 @Controller('papers')
@@ -52,16 +50,6 @@ export class PapersController {
     return new StreamableFile(buffer, { 
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       disposition: getContentDispositionHeader('Lista lucrărilor.xlsx'),
-    });
-  }
-
-  @UserTypes([UserType.Admin, UserType.Secretary])
-  @Get('export/zip')
-  async exportDocumentsArchive(@Query() query: PaperDocumentArchiveQueryDto) {
-    const buffer = await this.papersService.exportDocumentsArchive(query);
-    return new StreamableFile(buffer, {
-      type: 'application/zip',
-      disposition: getContentDispositionHeader('Arhivă documente.zip')
     });
   }
 
@@ -109,26 +97,6 @@ export class PapersController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.papersService.generateDocuments(id, user);
-  }
-
-  @UserTypes([UserType.Admin, UserType.Secretary])
-  @Post(':id/validate')
-  async validate(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() dto: ValidatePaperDto,
-    @CurrentUser() user: RequestUser,
-  ) {
-    dto.paperId = id;
-    return this.papersService.validate(dto, user);
-  }
-
-  @UserTypes([UserType.Admin, UserType.Secretary])
-  @Post(':id/undo-validation')
-  async undoValidation(
-    @Param('id', ParseIntPipe) id: number,
-    @CurrentUser() user: RequestUser,
-  ) {
-    return this.papersService.undoValidation(id, user);
   }
 
   @UserTypes([UserType.Admin, UserType.Secretary, UserType.Teacher])

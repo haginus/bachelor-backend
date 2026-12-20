@@ -117,18 +117,11 @@ export default {
         'Studentul specificat are deja o lucrare asociată.',
       teacherNotFound: 'Profesorul specificat nu există.',
       validatedPaperReadOnly:
-        'Nu se pot face modificări asupra unei lucrări deja validate.',
+        'Nu se pot face modificări după verificarea dosarului.',
       submissionDeadlinePassed:
         'Nu se pot face modificări asupra lucrării după data limită de depunere a lucrărilor.',
       initialModificationRestriction:
         'Nu se pot face modificări asupra lucrării în primele 7 zile de la creare.',
-      notRegistered: 'Lucrarea nu a fost înscrisă.',
-      alreadyValidated: 'Lucrarea a fost deja validată.',
-      insufficientAverage:
-        'Media generală trebuie să fie cel puțin 5 pentru ca lucrarea să fie validată.',
-      missingRequiredDocuments:
-        'Lucrarea nu conține toate documentele necesare. Validarea poate fi făcută prin ignorarea expresă a acestui fapt. Lipsesc: {documents}.',
-      notValidated: 'Lucrarea nu a fost validată.',
       doesNotExist: 'Lucrarea nu există.',
       paperTypeNotSet:
         'Tipul lucrării nu este stabilit pentru acest domeniu. Contactați administratorul.',
@@ -144,7 +137,7 @@ export default {
         'MIME Type-ul fișierului este invalid. Tipuri acceptate: {mimeTypes}',
       generatedDocumentReadOnly:
         'Nu puteți modifica un document de tip generat.',
-      invalidPaper: 'Nu puteți încărca documente pentru o lucrare invalidă.',
+      invalidPaper: 'Nu puteți încărca documente într-un dosar respins.',
       invalidDocument: 'Document invalid.',
       invalidDocumentType: 'Tip de document invalid.',
       outsideModificationPeriod:
@@ -188,6 +181,14 @@ export default {
       invalidName: 'Numele fișierului specificat nu este valid.',
     },
     submissions: {
+      alreadyValidated:
+        'Dosarul a fost deja verificat.',
+      insufficientAverage:
+        'Media generală trebuie să fie cel puțin 5 pentru ca dosarul să fie validat.',
+      missingRequiredDocuments:
+        'Dosarul nu conține toate documentele necesare. Validarea poate fi făcută prin ignorarea expresă a acestui fapt. Lipsesc: {documents}.',
+      notValidated:
+        'Dosarul nu a fost verificat.',
       alreadyRegistered: 'Înscrierea s-a făcut deja.',
       signedFormRequired:
         'Semnarea cererii de înscriere este obligatorie în vederea înscrierii.',
@@ -238,7 +239,7 @@ export default {
     documentReuploads: {
       notFound: 'Cererea de reîncărcare cu id-ul {id} nu a fost găsită.',
       paperAlreadyValidated:
-        'Nu se pot crea cereri de reîncărcare pentru o lucrare deja validată.',
+        'Nu se pot crea cereri de reîncărcare după verificarea dosarului.',
     },
     reports: {
       archiveNotFound:
@@ -255,7 +256,7 @@ export default {
         'Înmatricularea nu poate fi ștearsă, deoarece studentul are o lucrare într-o sesiune anterioară.',
       studyProgramRequired: 'Programul de studii este obligatoriu.',
       validatedPaperReadOnly:
-        'Studentul nu poate fi modificat după validarea lucrării acestuia.',
+        'Studentul nu poate fi modificat după verificarea dosarului acestuia.',
     },
     users: {
       notFound: 'Utilizatorul nu a fost găsit.',

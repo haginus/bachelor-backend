@@ -8,12 +8,18 @@ import { IsIntId } from "../../lib/decorators/is-int-id.decorator";
 export class PaperQueryDto extends PaginatedQueryDto {
 
   @IsOptional()
-  @IsEnum(['id', 'title', 'type', 'committee'])
-  sortBy: 'id' | 'title' | 'type' | 'committee' = 'id';
+  @IsEnum(['id', 'title', 'type', 'committee', 'student', 'teacher'])
+  sortBy: 'id' | 'title' | 'type' | 'committee' | 'student' | 'teacher' = 'id';
 
   @IsOptional()
   @IsEnum(['asc', 'desc'])
   sortDirection: 'asc' | 'desc' = 'asc';
+
+  /** Title, or name of the student or the teacher */
+  @IsOptional()
+  @IsString()
+  @TrimString()
+  search?: string;
 
   @IsOptional()
   @Bool()
