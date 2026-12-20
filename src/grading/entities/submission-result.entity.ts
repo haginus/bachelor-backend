@@ -1,16 +1,7 @@
 import { Column, Entity, JoinColumn, OneToOne, PrimaryColumn } from "typeorm";
+import { ExamPart } from "../../lib/enums/exam-part.enum";
+import { gradeColumn } from "../../lib/grade-column";
 import { Submission } from "./submission.entity";
-
-const gradeColumn = {
-  type: 'decimal',
-  precision: 4,
-  scale: 2,
-  nullable: true,
-  transformer: {
-    to: (value: number | null) => value,
-    from: (value: string | null) => value === null ? null : Number(value),
-  },
-} as const;
 
 /**
  * How a student did in a closed session. The grades are copied here so that the result stays the
@@ -43,5 +34,9 @@ export class SubmissionResult {
 
   @Column()
   isPromoted!: boolean;
+
+  /** The part whose grade is from a previous session */
+  @Column({ type: 'enum', enum: ExamPart, nullable: true })
+  equivalatedPart!: ExamPart | null;
 
 }

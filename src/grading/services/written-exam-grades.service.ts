@@ -9,6 +9,7 @@ import { ImportResponse } from "../../lib/interfaces/import-response.interface";
 import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { CsvParserService } from "../../csv/csv-parser.service";
 import { LoggerService } from "../../common/services/logger.service";
+import { ExamPart } from "../../lib/enums/exam-part.enum";
 import { LogName } from "../../lib/enums/log-name.enum";
 import { SessionSettingsService } from "../../common/services/session-settings.service";
 import { UserType } from "../../lib/enums/user-type.enum";
@@ -60,6 +61,9 @@ export class WrittenExamGradesService {
     }
     if(!submission.enrollment.studyProgram.domain.hasWrittenExam) {
       throw new BadRequestException(translate('errors.writtenExam.notApplicable'));
+    }
+    if(submission.equivalatedPart === ExamPart.WrittenExam) {
+      throw new BadRequestException(translate('errors.writtenExam.equivalated'));
     }
     const grade = await this.writtenExamGradesRepository.findOneOrFail({ where: { submissionId } }).catch(() => {
       return this.writtenExamGradesRepository.create({ submission, submissionId });

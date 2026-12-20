@@ -7,6 +7,7 @@ import { Submission } from "../grading/entities/submission.entity";
 import { getExamResult } from "../grading/exam-result";
 import { translate } from "../i18n/translate";
 import { Paper } from "../papers/entities/paper.entity";
+import { RequiredDocumentsService } from "../papers/services/required-documents.service";
 import { ReportsService } from "../reports/reports.service";
 import { Enrollment } from "../users/entities/enrollment.entity";
 
@@ -17,6 +18,7 @@ export class SessionClosingService {
     private readonly dataSource: DataSource,
     private readonly sessionSettingsService: SessionSettingsService,
     private readonly reportsService: ReportsService,
+    private readonly requiredDocumentsService: RequiredDocumentsService,
   ) {}
 
   /**
@@ -36,7 +38,7 @@ export class SessionClosingService {
         relations: {
           grades: true,
           topics: true,
-          enrollment: { studyProgram: { domain: true } },
+          enrollment: { user: true, studyProgram: { domain: true } },
           submission: { writtenExamGrade: true },
         },
       })).filter(({ enrollment }) => enrollment); // It may have been removed
@@ -77,13 +79,17 @@ export class SessionClosingService {
 
   /** Students that keep their paper have to register it again. */
   private async copyPapers(papers: Paper[], session: ExamSession, manager: EntityManager) {
-    const submissions = await manager.save(papers.map(({ enrollmentId, submission }) => manager.create(Submission, {
-      enrollmentId,
-      sessionId: session.id,
-      isSubmitted: false,
-      isValid: null,
-      requiredDocuments: submission.requiredDocuments,
-    })), { chunk: 100 });
+    const newSubmissions: Submission[] = [];
+    for(const paper of papers) {
+      newSubmissions.push(manager.create(Submission, {
+        enrollmentId: paper.enrollmentId,
+        sessionId: session.id,
+        isSubmitted: false,
+        isValid: null,
+        requiredDocuments: await this.requiredDocumentsService.getRequiredDocumentsForPaper(paper),
+      }));
+    }
+    const submissions = await manager.save(newSubmissions, { chunk: 100 });
     await manager.save(papers.map(({ title, description, type, teacherId, enrollmentId, topics, createdAt }, i) => manager.create(Paper, {
       title,
       description,

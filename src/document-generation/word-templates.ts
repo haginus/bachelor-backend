@@ -3,7 +3,7 @@ import { DOMAIN_TYPES, FACULTY_DEAN_NAME, FACULTY_SECRETARY_CHIEF_NAME, FACULTY_
 import { Committee } from "../grading/entities/committee.entity";
 import { Paper } from "../papers/entities/paper.entity";
 import { ExamSession } from "../common/entities/exam-session.entity";
-import { getCatalogName, getPaperTypeName, getStudyProgramName, getSubmissionGrade, getWrittenExamGrade, gradeAverageString } from "./utils";
+import { getCatalogName, getPaperTypeName, getStudyProgramName, getCatalogGrades, hasEquivalatedGrades, EQUIVALATED_NOTE, getWrittenExamGrade, gradeAverageString } from "./utils";
 import { filterFalsy } from "../lib/utils";
 import { Submission } from "../grading/entities/submission.entity";
 
@@ -524,13 +524,16 @@ export async function FinalCatalog({ mode, paperPromotionGroups, sessionSettings
                     TableCell({ text: `${i + 1}.`, size }),
                     TableCell({ text: getCatalogName(paper.enrollment.user).toLocaleUpperCase(), alignment: Word.AlignmentType.LEFT, size }),
                     TableCell({ text: paper.enrollment.enrollmentYear.toString(), size }),
-                    referenceDomain.hasWrittenExam && TableCell({ text: getWrittenExamGrade(paper.submission)?.toFixed(2) || 'ABSENT', size }),
-                    referenceDomain.hasWrittenExam && TableCell({ text: paper.gradeAverage?.toFixed(2) || 'ABSENT', size }),
-                    TableCell({ text: getSubmissionGrade(paper)?.toFixed(2) || 'ABSENT', size })
+                    referenceDomain.hasWrittenExam && TableCell({ text: getCatalogGrades(paper).writtenExam, size }),
+                    referenceDomain.hasWrittenExam && TableCell({ text: getCatalogGrades(paper).paper, size }),
+                    TableCell({ text: getCatalogGrades(paper).average, size })
                   ])
                 }))
               ]
             }),
+            ...(hasEquivalatedGrades(promotionGroup) ? [
+              new Word.Paragraph({ children: [new Word.TextRun({ text: EQUIVALATED_NOTE, size: 18 })] }),
+            ] : []),
           ]),
         ],
         footers: {

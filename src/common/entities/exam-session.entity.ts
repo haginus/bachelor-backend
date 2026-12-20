@@ -1,4 +1,4 @@
-import { isDateInInclusiveRange } from "../../lib/utils";
+import { inclusiveDate, isDateInInclusiveRange } from "../../lib/utils";
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from "typeorm";
 
 /**
@@ -56,6 +56,11 @@ export class ExamSession {
 
   canApply() {
     return isDateInInclusiveRange(new Date(), this.applyStartDate, this.applyEndDate);
+  }
+
+  /** Students can also ask before the documents are submitted. */
+  canRequestEquivalation() {
+    return new Date() < inclusiveDate(this.fileSubmissionEndDate);
   }
 
   canUploadSecretaryFiles() {

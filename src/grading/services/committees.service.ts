@@ -17,6 +17,7 @@ import { DocumentGenerationService } from "../../document-generation/services/do
 import { SchedulePapersDto } from "../dto/schedule-papers.dto";
 import { SessionSettingsService } from "../../common/services/session-settings.service";
 import { LoggerService } from "../../common/services/logger.service";
+import { ExamPart } from "../../lib/enums/exam-part.enum";
 import { LogName } from "../../lib/enums/log-name.enum";
 import { translate } from '../../i18n/translate';
 
@@ -228,6 +229,9 @@ export class CommitteesService {
     }
     if(papers.some(paper => paper.submission.isValid === false)) {
       throw new BadRequestException(translate('errors.committees.invalidPapers'));
+    }
+    if(papers.some(paper => paper.submission.equivalatedPart === ExamPart.Paper)) {
+      throw new BadRequestException(translate('errors.committees.equivalatedPapers'));
     }
     const newPapers = papers.filter(paper => !paper.committee);
     const movedPapers = papers.filter(paper => paper.committee && paper.committee.id !== committee.id);

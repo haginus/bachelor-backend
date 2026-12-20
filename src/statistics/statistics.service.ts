@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { SessionSettingsService } from '../common/services/session-settings.service';
 import { SubmissionResult } from '../grading/entities/submission-result.entity';
+import { EquivalationRequest } from '../grading/entities/equivalation-request.entity';
+import { EquivalationStatus } from '../lib/enums/equivalation-status.enum';
 import { Committee } from '../grading/entities/committee.entity';
 import { Statistic } from '../lib/interfaces/statistic.interface';
 import { Paper } from '../papers/entities/paper.entity';
@@ -64,6 +66,7 @@ export class StatisticsService {
       paperCount,
       assignedPaperCount,
       committeeCount,
+      pendingEquivalationCount,
     ] = await Promise.all([
       enrollmentsRepo.countBy({ graduatedAt: IsNull(), user: { disabledAt: IsNull() } }),
       enrollmentsRepo.countBy({ graduatedAt: IsNull(), user: { disabledAt: IsNull() }, validated: true }),
@@ -72,6 +75,7 @@ export class StatisticsService {
       signUpRequestsRepo.count(),
       ...this.countPapers(sessionId),
       committeesRepo.countBy({ sessionId }),
+      this.dataSource.getRepository(EquivalationRequest).countBy({ submission: { sessionId }, status: EquivalationStatus.Pending }),
     ]);
     return [
       { title: 'Studenți', content: studentCount, extra: `din care ${validatedStudentCount} cu cont activ`, sectionPath: 'students' },
@@ -79,6 +83,7 @@ export class StatisticsService {
       { title: 'Cereri de înregistrare', content: signUpRequestCount, sectionPath: 'sign-up-requests' },
       { title: 'Lucrări', content: paperCount, extra: `din care ${assignedPaperCount} atribuite`, sectionPath: 'papers' },
       { title: 'Comisii', content: committeeCount, sectionPath: 'committees' },
+      { title: 'Cereri de echivalare', content: pendingEquivalationCount, extra: 'în așteptare', sectionPath: 'equivalations' },
     ];
   }
 }

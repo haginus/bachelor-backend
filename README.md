@@ -54,6 +54,24 @@ Starting a new session closes the active one without deleting anything:
 - the final report is saved in `storage/session-reports`, without the uploaded documents, which stay
   in `storage/documents`. It is generated in the background and, if that fails, again when the app starts.
 
+### Equivalation
+
+For domains with a written exam, a student that passed only one part can ask to use its grade in
+a later session. Students whose average was too low may have passed both, but they can only keep
+one. Administrators and secretaries review the requests in `equivalation_request`, and can add
+grades from sessions that are not in the platform.
+
+An approved grade is copied to `equivalatedPart` and `equivalatedGrade` of the submission:
+
+- `getExamResult` uses it instead of the grade of that part, so the catalogs and the closing of the
+  session do too. Catalogs mark it;
+- students with an equivalated written exam are left out of grading and its catalog;
+- an equivalated paper is the one from the session in which it was graded. It cannot be changed or
+  assigned to a committee, and its files are not required again.
+
+The grade is only valid for that session. If the student fails again, they can send another request,
+for the session in which the grade was given.
+
 The `ExamSessions1797770000000` migration turns the existing settings into the first session. It
 cannot be reverted, so back up the database first.
 

@@ -9,6 +9,8 @@ import { RequestUser } from '../lib/interfaces/jwt-payload.interface';
 import { Application } from '../offers/entities/application.entity';
 import { SignUpRequest } from '../users/entities/sign-up-request.entity';
 import { Paper } from '../papers/entities/paper.entity';
+import { EquivalationRequest } from '../grading/entities/equivalation-request.entity';
+import { EquivalationStatus } from '../lib/enums/equivalation-status.enum';
 import { DocumentReuploadRequest } from '../papers/entities/document-reupload-request.entity';
 import { FeedbackDto } from '../feedback/feedback.dto';
 import { filterFalsy } from '../lib/utils';
@@ -126,6 +128,18 @@ export class MailService {
       subject: 'Solicitare de reîncărcare a documentelor',
       template: './document-reupload-request-notice',
       context: { user, requests, url, requiredDocuments: paper.submission.requiredDocuments },
+    });
+  }
+
+  async sendEquivalationReviewedEmail(student: User, request: EquivalationRequest) {
+    const url = `${this.frontendUrl}/student/results`;
+    return this.mailerService.sendMail({
+      to: student.email,
+      subject: request.status === EquivalationStatus.Approved
+        ? 'Probă echivalată'
+        : request.status === EquivalationStatus.Rejected ? 'Cerere de echivalare respinsă' : 'Echivalare anulată',
+      template: './equivalation-reviewed',
+      context: { student, request, url },
     });
   }
 

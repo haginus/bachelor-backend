@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { DataSource, Equal, In, IsNull, Or } from "typeorm";
 import { Committee } from "../entities/committee.entity";
 import { Paper } from "../../papers/entities/paper.entity";
+import { ExamPart } from "../../lib/enums/exam-part.enum";
 import { ImportResponse } from "../../lib/interfaces/import-response.interface";
 import { SessionSettingsService } from "../../common/services/session-settings.service";
 import { Offer } from "../../offers/entities/offer.entity";
@@ -47,6 +48,7 @@ export class PaperAutoAssignService {
           sessionId,
           isSubmitted: true,
           isValid: Or(IsNull(), Equal(true)),
+          equivalatedPart: Or(IsNull(), Equal(ExamPart.WrittenExam)),
         },
         committeeId: IsNull(),
         type: In(['bachelor', 'diploma']),

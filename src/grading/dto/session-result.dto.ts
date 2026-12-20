@@ -1,4 +1,5 @@
 import { Expose, Type } from "class-transformer";
+import { ExamPart } from "../../lib/enums/exam-part.enum";
 import { PaperType } from "../../lib/enums/paper-type.enum";
 
 class SessionResultPaperDto {
@@ -39,6 +40,10 @@ export class SessionResultDto {
 
   @Expose()
   isPromoted!: boolean;
+
+  /** The part whose grade is from a previous session */
+  @Expose()
+  equivalatedPart!: ExamPart | null;
 
   @Expose()
   @Type(() => SessionResultPaperDto)

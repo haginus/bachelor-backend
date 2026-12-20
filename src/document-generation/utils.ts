@@ -7,6 +7,7 @@ import { Submission } from "../grading/entities/submission.entity";
 import { StudyProgram } from "../users/entities/study-program.entity";
 import { Enrollment } from "../users/entities/enrollment.entity";
 import { User } from "../users/entities/user.entity";
+import { ExamPart } from "../lib/enums/exam-part.enum";
 import { PaperType } from "../lib/enums/paper-type.enum";
 import { getExamResult } from "../grading/exam-result";
 import { truncateNumber } from "../lib/utils";
@@ -51,9 +52,23 @@ export function getWrittenExamGrade(submission: Submission) {
   return !!grade ? grade : null;
 }
 
-/** Average of the final examination. Null if the student was absent from any part. */
-export function getSubmissionGrade(paper: Paper) {
-  return getExamResult(paper).average;
+export const EQUIVALATED_NOTE = '* Notă echivalată dintr-o sesiune anterioară';
+
+/** The grades printed in the final catalogs. Those from previous sessions are marked. */
+export function getCatalogGrades(paper: Paper, equivalatedMark = '*') {
+  const { writtenExamGrade, paperGrade, average, equivalatedPart } = getExamResult(paper);
+  const format = (grade: number | null, part?: ExamPart) => (
+    grade === null ? 'ABSENT' : grade.toFixed(2) + (part && part === equivalatedPart ? equivalatedMark : '')
+  );
+  return {
+    writtenExam: format(writtenExamGrade, ExamPart.WrittenExam),
+    paper: format(paperGrade, ExamPart.Paper),
+    average: format(average),
+  };
+}
+
+export function hasEquivalatedGrades(papers: Paper[]) {
+  return papers.some(paper => paper.enrollment.studyProgram.domain.hasWrittenExam && !!paper.submission.equivalatedPart);
 }
 
 /** Whether the final examination was passed */

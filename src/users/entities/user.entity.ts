@@ -209,6 +209,9 @@ export class User {
   _impersonatedBy?: number;
 }
 
+/** Equivalated papers do not need a report, because they are not presented again */
+const NEW_PAPER_SQL = `(submission.equivalatedPart IS NULL OR submission.equivalatedPart <> 'paper')`;
+
 /** Subqueries that count the records of a teacher in the active session, given an expression for their ID */
 export const teacherCounterQueries = {
   offerCount: (teacherId: string) => `
@@ -226,7 +229,7 @@ export const teacherCounterQueries = {
     SELECT COUNT(paper.id)
     FROM paper
     INNER JOIN submission ON submission.id = paper.submissionId AND submission.sessionId = ${ACTIVE_SESSION_ID_SQL}
-    WHERE paper.teacherId = ${teacherId} AND submission.isSubmitted = 1 AND paper.deletedAt IS NULL
+    WHERE paper.teacherId = ${teacherId} AND submission.isSubmitted = 1 AND paper.deletedAt IS NULL AND ${NEW_PAPER_SQL}
   `,
   plagiarismReportCount: (teacherId: string) => `
     SELECT COUNT(document.id)
@@ -236,6 +239,7 @@ export const teacherCounterQueries = {
     WHERE
       paper.teacherId = ${teacherId} AND
       submission.isSubmitted = 1 AND
+      ${NEW_PAPER_SQL} AND
       document.name = 'plagiarism_report' AND
       document.deletedAt IS NULL
   `,
@@ -250,6 +254,7 @@ export const teacherCounterQueries = {
     WHERE
       paper.teacherId = ${teacherId}
       AND submission.isSubmitted = 1
+      AND ${NEW_PAPER_SQL}
       AND paper.deletedAt IS NULL
       AND document.id IS NULL
   `,

@@ -8,6 +8,7 @@ import {
 import { instanceToPlain } from 'class-transformer';
 import { Observable, map } from 'rxjs';
 import { DocumentCategory } from '../../lib/enums/document-category.enum';
+import { ExamPart } from '../../lib/enums/exam-part.enum';
 import { UserType } from '../../lib/enums/user-type.enum';
 import { Paper } from '../../papers/entities/paper.entity';
 import { RequestUser } from '../../lib/interfaces/jwt-payload.interface';
@@ -47,6 +48,8 @@ export function PaperInterceptor(
       if(user.type === UserType.Teacher && submission) {
         submission.requiredDocuments = submission.requiredDocuments?.filter(document => document.category === DocumentCategory.PaperFiles);
         submission.documents = submission.documents?.filter(document => document.category === DocumentCategory.PaperFiles);
+        // Teachers do not see the grades of the written exam
+        submission.equivalatedGrade = submission.equivalatedPart === ExamPart.Paper ? submission.equivalatedGrade : null;
       }
       if(user.type === UserType.Student || stripGrades) {
         paper.grades = undefined;

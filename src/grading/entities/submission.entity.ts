@@ -5,6 +5,8 @@ import { Paper } from "../../papers/entities/paper.entity";
 import { Document } from "../../papers/entities/document.entity";
 import { DocumentReuploadRequest } from "../../papers/entities/document-reupload-request.entity";
 import { RequiredDocumentDto } from "../../lib/dto/required-document.dto";
+import { ExamPart } from "../../lib/enums/exam-part.enum";
+import { gradeColumn } from "../../lib/grade-column";
 import { groupBy } from "../../lib/utils";
 import { WrittenExamGrade } from "./written-exam-grade.entity";
 import { SubmissionResult } from "./submission-result.entity";
@@ -68,6 +70,13 @@ export class Submission {
   @Expose({ groups: ['writtenExamGradesPublic', 'logs'] })
   @OneToOne(() => WrittenExamGrade, grade => grade.submission)
   writtenExamGrade!: WrittenExamGrade;
+
+  /** The part whose grade is from a previous session, after the request of the student was approved */
+  @Column({ type: 'enum', enum: ExamPart, nullable: true })
+  equivalatedPart!: ExamPart | null;
+
+  @Column(gradeColumn)
+  equivalatedGrade!: number | null;
 
   /** Saved when the session is closed */
   @OneToOne(() => SubmissionResult, result => result.submission)

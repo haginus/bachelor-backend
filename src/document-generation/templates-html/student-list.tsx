@@ -1,5 +1,6 @@
 import React from 'react';
 import { getStudentDirectoryName } from '../utils';
+import { getExamResult } from '../../grading/exam-result';
 import { Domain } from '../../users/entities/domain.entity';
 import { Paper } from '../../papers/entities/paper.entity';
 
@@ -43,7 +44,7 @@ export function StudentList({ domain, papers }: StudentListProps) {
                 <td style={styles.tableCell}>{paper.title}</td>
                 <td style={styles.tableCell}>{paper.teacher?.fullName}</td>
                 <td style={styles.tableCell}>{paper.committee?.name}</td>
-                <td style={styles.tableCell}>{paper.gradeAverage}</td>
+                <td style={styles.tableCell}>{getExamResult(paper).paperGrade}</td>
                 <td style={styles.tableCell}>
                   <a href={dataLink} target="_blank">
                     Vezi documentele

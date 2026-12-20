@@ -28,6 +28,28 @@ export default {
     imports: {
       jobNotFound: 'Import job with ID {jobId} not found.',
     },
+    equivalations: {
+      graduated:
+        'The student has already passed the final examination.',
+      notApplicable:
+        'Only domains that have a written exam have parts that can be recognised.',
+      deadlinePassed:
+        'The period in which you could ask for recognition has ended.',
+      partNotPassed:
+        'You can only ask for the recognition of a part that you passed in the chosen session.',
+      registrationValidated:
+        'Your registration has already been checked, so you can no longer ask for recognition.',
+      undoValidationFirst:
+        'The registration of the student has already been checked. Undo the validation first.',
+      alreadyRequested:
+        'There is already a recognition request for this session. Only one part can be recognised.',
+      alreadyReviewed:
+        'The status of the request has changed in the meantime. Reload the page.',
+      alreadyGraded:
+        'The student has already been graded for this part in the current session.',
+      paperRequired:
+        'The student needs a thesis before it can be recognised.',
+    },
     sessionSettings: {
       notFound: 'The session was not found.',
       readOnly:
@@ -83,6 +105,8 @@ export default {
       invalidImage: 'Upload a 270×130 PNG image no larger than 100 KB.',
     },
     papers: {
+      equivalated:
+        'The thesis is recognised from a previous session, so it cannot be changed. Undo the recognition first.',
       idNotFound: 'The thesis with ID {paperId} was not found.',
       notFound: 'The thesis was not found.',
       outsideAllocationPeriod:
@@ -135,6 +159,8 @@ export default {
         'Provide your first and last name if you are not signed in.',
     },
     committees: {
+      equivalatedPapers:
+        'At least one of the theses is recognised from a previous session, so it does not have to be presented again.',
       invalidComposition:
         'A committee must have exactly one chair, one secretary and at least two members.',
       mixedDomainTypes:
@@ -168,6 +194,8 @@ export default {
       notRegistered: 'Registration has not been completed.',
     },
     writtenExam: {
+      equivalated:
+        'The written exam of the student was recognised from a previous session, so it cannot be graded.',
       gradingUnavailable:
         'Written examination grades cannot be entered at this time.',
       studentNotRegistered: 'This student is not registered.',

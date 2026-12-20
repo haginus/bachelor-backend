@@ -11,6 +11,7 @@ import { Enrollment } from "../../users/entities/enrollment.entity";
 import { getMissingUserDetails } from "../../users/user-details";
 import { DocumentReuploadRequest } from "../entities/document-reupload-request.entity";
 import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
+import { ExamPart } from "../../lib/enums/exam-part.enum";
 import { UserType } from "../../lib/enums/user-type.enum";
 import { SessionSettingsService } from "../../common/services/session-settings.service";
 import { deepDiff, inclusiveDate } from "../../lib/utils";
@@ -180,6 +181,8 @@ export class PapersService {
         .getRawMany<{ domainId: number }>();
       
       qb.andWhere('domain.id IN (:...domainIds)', { domainIds: domainIds.map(d => d.domainId) });
+      // Equivalated papers are not presented again
+      qb.andWhere(`(submission.equivalatedPart IS NULL OR submission.equivalatedPart <> 'paper')`);
     }
     if(query.domainId && !query.studyProgramId && !query.forCommittee) {
       qb.andWhere('domain.id = :domainId', { domainId: query.domainId });
@@ -275,21 +278,13 @@ export class PapersService {
       throw new BadRequestException(translate('errors.papers.paperTypeNotSet'));
     }
     const paper = manager.create(Paper, { ...details, type, enrollmentId: enrollment.id });
-    const requiredDocuments = await this.requiredDocumentsService.getRequiredDocumentsForPaper(paper);
-    const sessionId = await this.sessionSettingsService.getSessionId();
-    const existingSubmission = await manager.findOneBy(Submission, { enrollmentId: enrollment.id, sessionId });
-    const submission = await manager.save(manager.create(Submission, {
-      ...existingSubmission,
-      enrollmentId: enrollment.id,
-      sessionId,
+    const submission = await this.findOrCreateSubmission(enrollment, manager, user);
+    Object.assign(submission, {
       isSubmitted: false,
       isValid: null,
-      requiredDocuments,
-    }));
-    if(!existingSubmission) {
-      await this.loggerService.log({ name: LogName.SubmissionCreated, userId: enrollment.userId, submissionId: submission.id }, { user, manager });
-    }
-    paper.submission = submission;
+      requiredDocuments: await this.requiredDocumentsService.getRequiredDocumentsForPaper(paper, submission.equivalatedPart),
+    });
+    paper.submission = await manager.save(submission);
     await manager.save(paper);
     await this.loggerService.log({ name: LogName.PaperCreated, paperId: paper.id, meta: logMeta }, { user, manager });
     // Remove all pending applications
@@ -298,6 +293,30 @@ export class PapersService {
       await manager.delete(Application, pendingApplications);
     }
     return paper;
+  }
+
+  /** Returns the registration of a student in the current session. */
+  async findOrCreateSubmission(enrollment: Enrollment, manager: EntityManager, user?: RequestUser): Promise<Submission> {
+    const sessionId = await this.sessionSettingsService.getSessionId();
+    const existingSubmission = await manager.findOneBy(Submission, { enrollmentId: enrollment.id, sessionId });
+    if(existingSubmission) {
+      return existingSubmission;
+    }
+    const submission = await manager.save(manager.create(Submission, {
+      enrollmentId: enrollment.id,
+      sessionId,
+      isSubmitted: false,
+      isValid: null,
+      requiredDocuments: [],
+    }));
+    await this.loggerService.log({ name: LogName.SubmissionCreated, userId: enrollment.userId, submissionId: submission.id }, { user, manager });
+    return submission;
+  }
+
+  private checkNotEquivalated(paper: Paper) {
+    if(paper.submission.equivalatedPart === ExamPart.Paper) {
+      throw new BadRequestException(translate('errors.papers.equivalated'));
+    }
   }
 
   private async findApplicationIds(enrollmentId: number, accepted: FindOptionsWhere<Application>['accepted'], manager: EntityManager): Promise<number[]> {
@@ -313,6 +332,7 @@ export class PapersService {
     if(paper.submission.isValid !== null) {
       throw new BadRequestException(translate('errors.papers.validatedPaperReadOnly'));
     }
+    this.checkNotEquivalated(paper);
     if(user?.type === UserType.Student) {
       const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
       const sessionSettings = await this.sessionSettingsService.getSettings();
@@ -437,7 +457,7 @@ export class PapersService {
   }
 
   /** Removes the paper from its committee. */
-  private async unassign(paper: Paper, manager: EntityManager, user?: RequestUser) {
+  async unassign(paper: Paper, manager: EntityManager, user?: RequestUser) {
     if(paper.committee) {
       await this.loggerService.log({ name: LogName.PaperUnassigned, paperId: paper.id, meta: { fromCommitteeId: paper.committee.id } }, { user, manager });
     }
@@ -473,6 +493,7 @@ export class PapersService {
     if(user.type !== 'admin' && user.type !== 'secretary' && paper.teacherId !== user.id) {
       throw new ForbiddenException();
     }
+    this.checkNotEquivalated(paper);
     await this.dataSource.transaction(async manager => {
       await this.unassign(paper, manager, user);
       await this.unsubmit(paper, manager, user);

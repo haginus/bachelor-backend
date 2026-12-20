@@ -2,7 +2,7 @@ import React from "react";
 import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from "@nestjs/common";
 import { SessionSettingsService } from "../../common/services/session-settings.service";
 import { Paper } from "../../papers/entities/paper.entity";
-import { DataSource, EntityManager, FindOptionsWhere, In, IsNull, Not } from "typeorm";
+import { DataSource, EntityManager, FindOptionsWhere, In, IsNull, Not, Or } from "typeorm";
 import { Font, renderToBuffer } from "@react-pdf/renderer";
 import { SignUpForm } from "../templates/sign-up-form";
 import path from "path";
@@ -38,9 +38,10 @@ import { StudentList } from "../templates-html/student-list";
 import { Log } from "../../common/entities/log.entity";
 import { Submission } from "../../grading/entities/submission.entity";
 import { RequiredDocumentDto } from "../../lib/dto/required-document.dto";
+import { ExamPart } from "../../lib/enums/exam-part.enum";
 import { DomainType } from "../../lib/enums/domain-type.enum";
 import { StudyForm } from "../../lib/enums/study-form.enum";
-import { getCatalogName, getStudentDirectoryName, getSubmissionGrade, getWrittenExamGrade, hasPassed } from "../utils";
+import { getCatalogName, getCatalogGrades, getStudentDirectoryName, hasPassed } from "../utils";
 import { translate } from '../../i18n/translate';
 
 @Injectable()
@@ -278,6 +279,7 @@ export class DocumentGenerationService {
       where: {
         sessionId: await this.sessionSettingsService.getSessionId(),
         isSubmitted: true,
+        equivalatedPart: Or(IsNull(), Not(ExamPart.WrittenExam)),
         enrollment: {
           studyProgram: {
             domain: { hasWrittenExam: true },
@@ -411,6 +413,7 @@ export class DocumentGenerationService {
       const { enrollment } = paper;
       const { user, studyProgram } = enrollment;
       const { domain } = studyProgram;
+      const grades = getCatalogGrades(paper, ' (echivalat)');
       return [
         index + 1,
         getCatalogName(user),
@@ -419,15 +422,8 @@ export class DocumentGenerationService {
         enrollment.promotionYear,
         enrollment.enrollmentYear,
         enrollment.enrollmentNumber,
-        ...(
-          domain.hasWrittenExam 
-            ? [
-              getWrittenExamGrade(paper.submission)?.toFixed(2) || 'ABSENT',
-              paper.gradeAverage?.toFixed(2) || 'ABSENT'
-            ]
-            : [paper.gradeAverage?.toFixed(2) || 'ABSENT', '-']
-        ),
-        getSubmissionGrade(paper)?.toFixed(2) || 'ABSENT',
+        ...(domain.hasWrittenExam ? [grades.writtenExam, grades.paper] : [grades.paper, '-']),
+        grades.average,
       ];
     });
     const workbook = new ExcelJS.Workbook();
@@ -728,7 +724,7 @@ export class DocumentGenerationService {
       if(groupStrategy === 'paper') {
         return `${studentName}, ${paper.title}`;
       } else if(groupStrategy === 'document_name') {
-        return requiredDoc.title.ro;
+        return requiredDoc?.title.ro ?? document.name;
       } else {
         throw new InternalServerErrorException(translate('errors.documents.invalidGroupStrategy', { groupStrategy }));
       }
@@ -738,7 +734,7 @@ export class DocumentGenerationService {
       const requiredDoc = requiredDocumentsIndex[document.name];
       const extension = mimeTypeExtensions[document.mimeType];
       if(groupStrategy === 'paper') {
-        return `${requiredDoc.title.ro} - ${studentName}.${extension}`;
+        return `${requiredDoc?.title.ro ?? document.name} - ${studentName}.${extension}`;
       } else if(groupStrategy === 'document_name') {
         return `${studentName}, ${paper.title}.${extension}`;
       } else {
@@ -832,10 +828,11 @@ export class DocumentGenerationService {
             }
           }
         },
-        where: {
-          committeeId: Not(IsNull()),
-          submission: { sessionId },
-        }
+        where: [
+          { committeeId: Not(IsNull()), submission: { sessionId } },
+          // They were presented to a committee in another session
+          { submission: { sessionId, isSubmitted: true, equivalatedPart: ExamPart.Paper } },
+        ]
       });
       sortArray(papers, [
         ({ enrollment }) => enrollment.studyProgram.domain.name,
@@ -881,7 +878,7 @@ export class DocumentGenerationService {
           const requiredDoc = requiredDocumentsIndex[document.name];
           const extension = mimeTypeExtensions[document.mimeType];
           const buffer = createReadStream(getDocumentStoragePath(`${document.id}.${extension}`));
-          archive.append(buffer, { prefix: directoryName, name: `${requiredDoc.title.ro} - ${enrollment.user.fullName}.${extension}` });
+          archive.append(buffer, { prefix: directoryName, name: `${requiredDoc?.title.ro ?? document.name} - ${enrollment.user.fullName}.${extension}` });
         });
 
         progressTracker.setProgress('student_documents', (i + 1) / studentCount);

@@ -3,7 +3,7 @@ import React from "react";
 import { Cell as _Cell, HeaderCell as _HeaderCell, Row } from "../components/table";
 import { globalStyles } from "../global-styles";
 import { DOMAIN_TYPES, FACULTY_DEAN_NAME, FACULTY_SECRETARY_CHIEF_NAME, PAPER_TYPES } from "../constants";
-import { flattenStyles, getCatalogName, getStudyProgramName, getSubmissionGrade, getWrittenExamGrade } from "../utils";
+import { flattenStyles, getCatalogName, getStudyProgramName, getCatalogGrades, hasEquivalatedGrades, EQUIVALATED_NOTE } from "../utils";
 import { Paper } from "../../papers/entities/paper.entity";
 import { ExamSession } from "../../common/entities/exam-session.entity";
 import { PeopleSignatureFooter } from "../components/people-signature-footer";
@@ -130,13 +130,16 @@ export function FinalCatalog({ mode, paperPromotionGroups, sessionSettings }: Fi
                     <Cell value={paper.enrollment.enrollmentYear.toString()} width={matriculationYearColumnWidth} />
                     {referenceDomain.hasWrittenExam && (
                       <>
-                        <Cell value={getWrittenExamGrade(paper.submission)?.toFixed(2) || 'ABSENT'} width={examPart1ColumnWidth} />
-                        <Cell value={paper.gradeAverage?.toFixed(2) || 'ABSENT'} width={examPart2ColumnWidth} />
+                        <Cell value={getCatalogGrades(paper).writtenExam} width={examPart1ColumnWidth} />
+                        <Cell value={getCatalogGrades(paper).paper} width={examPart2ColumnWidth} />
                       </>
                     )}
-                    <Cell value={getSubmissionGrade(paper)?.toFixed(2) || 'ABSENT'} width={averageColumnWidth} />
+                    <Cell value={getCatalogGrades(paper).average} width={averageColumnWidth} />
                   </Row>
                 ))}
+                {hasEquivalatedGrades(promotionGroup) && (
+                  <Text style={{ fontSize: 9, marginTop: 2 }}>{EQUIVALATED_NOTE}</Text>
+                )}
               </View>
             ))}
             <View fixed style={[styles.footer, { bottom: footerMarginBottom }]}>

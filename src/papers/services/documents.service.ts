@@ -215,10 +215,10 @@ export class DocumentsService {
   }
 
   /** Removes what was uploaded or generated for a paper that the student gives up. The other documents are still needed. */
-  async removePaperDocuments(paper: Paper, manager: EntityManager, user?: RequestUser): Promise<void> {
+  async removePaperDocuments(paper: Paper, manager: EntityManager, user?: RequestUser, { keepSignUpForm = false } = {}): Promise<void> {
     const { id: paperId, submissionId } = paper;
     // The sign up form contains the title and the teacher
-    const documentNames = new Set(['sign_up_form', ...paper.submission.requiredDocuments
+    const documentNames = new Set([...(keepSignUpForm ? [] : ['sign_up_form']), ...paper.submission.requiredDocuments
       .filter(({ category }) => category === DocumentCategory.PaperFiles)
       .map(({ name }) => name)]);
     const documents = await manager.findBy(Document, [

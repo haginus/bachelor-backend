@@ -10,9 +10,13 @@ import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { UserType } from "../../lib/enums/user-type.enum";
 import { SessionSettingsService } from "../../common/services/session-settings.service";
 import { LoggerService } from "../../common/services/logger.service";
+import { ExamPart } from "../../lib/enums/exam-part.enum";
 import { LogName } from "../../lib/enums/log-name.enum";
 import { DocumentsService } from "../../papers/services/documents.service";
 import { translate } from '../../i18n/translate';
+
+/** For queries in which the domain is joined */
+const TAKES_WRITTEN_EXAM_SQL = `domain.hasWrittenExam = 1 AND (submission.equivalatedPart IS NULL OR submission.equivalatedPart <> 'written_exam')`;
 
 @Injectable()
 export class SubmissionsService {
@@ -42,7 +46,8 @@ export class SubmissionsService {
       qb.andWhere('submission.isSubmitted = :isSubmitted', { isSubmitted: query.isSubmitted });
     }
     if(query.hasWrittenExam !== undefined) {
-      qb.andWhere('domain.hasWrittenExam = :hasWrittenExam', { hasWrittenExam: query.hasWrittenExam });
+      // Students whose written exam was equivalated do not take it again
+      qb.andWhere(`${query.hasWrittenExam ? '' : 'NOT '}(${TAKES_WRITTEN_EXAM_SQL})`);
     }
     if(query.writtenExamState) {
       if(query.writtenExamState === 'graded') {
@@ -133,7 +138,7 @@ export class SubmissionsService {
   async exportCsv(): Promise<Buffer> {
     const qb = await this.getQueryBuilder();
     qb.andWhere('submission.isSubmitted = 1');
-    qb.andWhere('domain.hasWrittenExam = 1');
+    qb.andWhere(TAKES_WRITTEN_EXAM_SQL);
     qb.addOrderBy('domain.name', 'ASC').addOrderBy('user.lastName', 'ASC').addOrderBy('user.firstName', 'ASC');
     const submissions = await qb.getMany();
     const header = ['ID înscriere', 'Număr matricol', 'Nume student', 'Domeniu', 'Notă inițială', 'Notă contestație'];
@@ -157,7 +162,7 @@ export class SubmissionsService {
       .leftJoin('submission.writtenExamGrade', 'writtenExamGrade')
       .where('submission.sessionId = :sessionId', { sessionId: await this.sessionSettingsService.getSessionId() })
       .andWhere('submission.isSubmitted = :isSubmitted', { isSubmitted: true })
-      .andWhere('domain.hasWrittenExam = 1')
+      .andWhere(TAKES_WRITTEN_EXAM_SQL)
       .select('sum(domain.hasWrittenExam)', 'totalWithWrittenExam')
       .addSelect('sum(CASE WHEN writtenExamGrade.submissionId IS NULL THEN 1 ELSE 0 END)', 'notGraded')
       .addSelect('sum(CASE WHEN writtenExamGrade.submissionId IS NOT NULL THEN 1 ELSE 0 END)', 'initiallyGraded')
@@ -183,7 +188,7 @@ export class SubmissionsService {
       if(!await this.documentsService.exists(submission.id, 'sign_up_form', 'signed')) {
         throw new BadRequestException(translate('errors.submissions.signedFormRequired'));
       }
-      if(!await this.documentsService.exists(submission.id, 'paper')) {
+      if(submission.equivalatedPart !== ExamPart.Paper && !await this.documentsService.exists(submission.id, 'paper')) {
         throw new BadRequestException(translate('errors.submissions.thesisUploadRequired'));
       }
     }

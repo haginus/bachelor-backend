@@ -24,6 +24,9 @@ export class WrittenExamGradesSerializer implements NestInterceptor {
           groups.push('writtenExamDisputedGradesPublic');
         }
         const serializedData = instanceToPlain(data, { groups });
+        if(user.type === UserType.Teacher) {
+          delete serializedData.equivalatedGrade;
+        }
         return serializedData;
       }),
     );

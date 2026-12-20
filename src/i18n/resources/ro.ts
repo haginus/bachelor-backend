@@ -31,6 +31,28 @@ export default {
     imports: {
       jobNotFound: 'Importul cu ID-ul {jobId} nu a fost găsit.',
     },
+    equivalations: {
+      graduated:
+        'Studentul a promovat deja examenul de finalizare a studiilor.',
+      notApplicable:
+        'Probele se pot echivala doar la domeniile care au probă scrisă.',
+      deadlinePassed:
+        'Perioada în care puteați cere echivalarea s-a încheiat.',
+      partNotPassed:
+        'Puteți cere echivalarea doar pentru o probă promovată în sesiunea aleasă.',
+      registrationValidated:
+        'Dosarul a fost deja verificat, deci nu mai puteți cere echivalarea.',
+      undoValidationFirst:
+        'Dosarul studentului a fost deja verificat. Anulați întâi validarea.',
+      alreadyRequested:
+        'Există deja o cerere de echivalare pentru această sesiune. Se poate echivala o singură probă.',
+      alreadyReviewed:
+        'Starea cererii s-a schimbat între timp. Reîncărcați pagina.',
+      alreadyGraded:
+        'Studentul a fost deja notat la această probă în sesiunea curentă.',
+      paperRequired:
+        'Studentul trebuie să aibă o lucrare pentru ca aceasta să poată fi echivalată.',
+    },
     sessionSettings: {
       notFound: 'Sesiunea nu a fost găsită.',
       readOnly:
@@ -84,6 +106,8 @@ export default {
       invalidImage: 'Încărcați o imagine PNG 270x130 de maximum 100KB.',
     },
     papers: {
+      equivalated:
+        'Lucrarea este echivalată dintr-o sesiune anterioară, deci nu poate fi modificată. Anulați întâi echivalarea.',
       idNotFound: 'Lucrarea cu ID-ul {paperId} nu a fost găsită.',
       notFound: 'Lucrarea nu a fost găsită.',
       outsideAllocationPeriod:
@@ -137,6 +161,8 @@ export default {
         'Precizați numele și prenumele în cazul în care nu sunteți autentificat.',
     },
     committees: {
+      equivalatedPapers:
+        'Cel puțin una dintre lucrări este echivalată dintr-o sesiune anterioară, deci nu mai trebuie susținută.',
       invalidComposition:
         'O comisie trebuie să aibă exact un președinte și un secretar și cel puțin doi membri.',
       mixedDomainTypes: 'Domeniile unei comisii trebuie să fie de același tip.',
@@ -170,6 +196,8 @@ export default {
       notRegistered: 'Înscrierea nu s-a făcut.',
     },
     writtenExam: {
+      equivalated:
+        'Proba scrisă a studentului a fost echivalată, deci nu mai poate fi notată.',
       gradingUnavailable: 'Nu puteți nota proba scrisă momentan.',
       studentNotRegistered: 'Acest student nu este înscris.',
       notApplicable: 'Această înscriere nu suportă proba scrisă.',

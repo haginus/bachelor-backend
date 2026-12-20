@@ -18,11 +18,16 @@ import { SubmissionsService } from './services/submissions.service';
 import { SubmissionsController } from './controllers/submissions.controller';
 import { WrittenExamController } from './controllers/written-exam.controller';
 import { CsvModule } from '../csv/csv.module';
+import { EquivalationRequest } from './entities/equivalation-request.entity';
+import { EquivalationRequestsController } from './controllers/equivalation-requests.controller';
+import { EquivalationRequestsService } from './services/equivalation-requests.service';
+import { MailModule } from '../mail/mail.module';
 import { PapersModule } from '../papers/papers.module';
 
 @Module({
   imports: [
     CommonModule,
+    MailModule,
     UsersModule,
     PapersModule,
     DocumentGenerationModule,
@@ -30,6 +35,7 @@ import { PapersModule } from '../papers/papers.module';
     TypeOrmModule.forFeature([
       Submission,
       SubmissionResult,
+      EquivalationRequest,
       WrittenExamGrade,
       Committee,
       CommitteeMember,
@@ -40,13 +46,15 @@ import { PapersModule } from '../papers/papers.module';
   controllers: [
     SubmissionsController,
     WrittenExamController,
-    CommitteesController
+    CommitteesController,
+    EquivalationRequestsController,
   ],
   providers: [
     SubmissionsService,
     WrittenExamGradesService,
     CommitteesService,
     PaperAutoAssignService,
+    EquivalationRequestsService,
   ],
 })
 export class GradingModule {}
