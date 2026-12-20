@@ -1,7 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Log } from "../entities/log.entity";
-import { Repository, DataSource, FindOptionsWhere, Or, IsNull, FindOperator, Not, In } from "typeorm";
+import { Repository, FindOptionsWhere, Or, IsNull, FindOperator, Not, In } from "typeorm";
+import { SessionSettingsService } from "./session-settings.service";
 import { LogQueryDto, ValueContainer } from "../dto/log-query.dto";
 
 @Injectable()
@@ -9,7 +10,7 @@ export class LogsService {
 
   constructor(
     @InjectRepository(Log) private readonly logsRepository: Repository<Log>,
-    private readonly dataSource: DataSource,
+    private readonly sessionSettingsService: SessionSettingsService,
   ) {}
 
   async findAll(query: LogQueryDto) {
@@ -19,7 +20,7 @@ export class LogsService {
         paper: { enrollment: { user: true }, teacher: true },
         submission: { writtenExamGrade: true, enrollment: { user: true } },
       },
-      where: this.buildWhereClause(query),
+      where: { ...this.buildWhereClause(query), sessionId: await this.sessionSettingsService.getSessionId() },
       withDeleted: true,
       take: query.limit,
       skip: query.offset,

@@ -36,18 +36,7 @@ export class WrittenExamGradesService {
 
   async findOneBySubmissionId(submissionId: number): Promise<WrittenExamGrade> {
     const grade = await this.writtenExamGradesRepository.findOne({ 
-      where: { submissionId },
-      relations: this.defaultRelations
-    });
-    if(!grade) {
-      throw new NotFoundException();
-    }
-    return grade;
-  }
-
-  async findOneByEnrollment(enrollmentId: number): Promise<WrittenExamGrade> {
-    const grade = await this.writtenExamGradesRepository.findOne({ 
-      where: { submission: { enrollmentId } },
+      where: { submissionId, submission: { sessionId: await this.sessionSettingsService.getSessionId() } },
       relations: this.defaultRelations
     });
     if(!grade) {

@@ -8,6 +8,6 @@ export class SignDocumentDto {
   name!: string;
 
   @IsIntId()
-  paperId!: number;
+  submissionId!: number;
 
 }

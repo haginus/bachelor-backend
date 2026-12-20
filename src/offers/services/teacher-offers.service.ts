@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { User } from "../../users/entities/user.entity";
+import { SessionSettingsService } from "../../common/services/session-settings.service";
 import { EnrollmentsService } from "../../users/services/enrollments.service";
 import { DataSource } from "typeorm";
 import { TeacherOffersQueryDto } from "../dto/teacher-offers-query.dto";
@@ -13,6 +14,7 @@ export class TeacherOffersService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly enrollmentsService: EnrollmentsService,
+    private readonly sessionSettingsService: SessionSettingsService,
   ) {}
 
   async findTeacherOffers(enrollmentId: number, query: TeacherOffersQueryDto): Promise<TeacherOfferDto[]> {
@@ -22,6 +24,7 @@ export class TeacherOffersService {
       .leftJoinAndSelect('offer.topics', 'topics')
       .leftJoinAndSelect('teacher.profile', 'profile')
       .where('offer.domainId = :domainId', { domainId: enrollment.studyProgram.domain.id })
+      .andWhere('offer.sessionId = :sessionId', { sessionId: await this.sessionSettingsService.getSessionId() })
       .andWhere('teacher.disabledAt IS NULL');
     
     if(query?.isSuggested) {

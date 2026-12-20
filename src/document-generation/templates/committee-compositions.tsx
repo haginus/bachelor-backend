@@ -3,12 +3,12 @@ import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { globalStyles } from "../global-styles";
 import { PAPER_TYPES } from "../constants";
 import { Committee } from "../../grading/entities/committee.entity";
-import { SessionSettings } from "../../common/entities/session-settings.entity";
+import { ExamSession } from "../../common/entities/exam-session.entity";
 import { Separator } from "../components/separator";
 
 interface CommitteeCompositionsProps {
   groups: Committee[][];
-  sessionSettings: SessionSettings;
+  sessionSettings: ExamSession;
 }
 
 const styles = StyleSheet.create({

@@ -125,7 +125,7 @@ export class MailService {
       replyTo: filterFalsy([requestUser?.email, this.sysadminEmail]),
       subject: 'Solicitare de reîncărcare a documentelor',
       template: './document-reupload-request-notice',
-      context: { user, requests, url, requiredDocuments: paper.requiredDocuments },
+      context: { user, requests, url, requiredDocuments: paper.submission.requiredDocuments },
     });
   }
 

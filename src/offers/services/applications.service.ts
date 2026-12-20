@@ -11,11 +11,8 @@ import { ApplicationDto } from "../dto/application.dto";
 import { SessionSettingsService } from "../../common/services/session-settings.service";
 import { OffersService } from "./offers.service";
 import { MailService } from "../../mail/mail.service";
-import { Paper } from "../../papers/entities/paper.entity";
-import { RequiredDocumentsService } from "../../papers/services/required-documents.service";
-import { LoggerService } from "../../common/services/logger.service";
-import { LogName } from "../../lib/enums/log-name.enum";
-import { Submission } from "../../grading/entities/submission.entity";
+import { PapersService } from "../../papers/services/papers.service";
+import { Offer } from "../entities/offer.entity";
 import { translate } from '../../i18n/translate';
 
 @Injectable()
@@ -27,9 +24,8 @@ export class ApplicationsService {
     private readonly sessionSettingsService: SessionSettingsService,
     private readonly offersService: OffersService,
     private readonly enrollmentsService: EnrollmentsService,
-    private readonly requiredDocumentsService: RequiredDocumentsService,
+    private readonly papersService: PapersService,
     private readonly mailService: MailService,
-    private readonly loggerService: LoggerService,
   ) {}
 
   defaultRelations: FindOptionsRelations<Application> = {
@@ -43,8 +39,10 @@ export class ApplicationsService {
     return merge({}, this.defaultRelations, relations);
   }
 
-  getWhereClause(query: ApplicationQueryDto) {
-    const where: FindOptionsWhere<Application> = {};
+  private async getWhereClause(query: ApplicationQueryDto, offer: FindOptionsWhere<Offer> = {}) {
+    const where: FindOptionsWhere<Application> = {
+      offer: { ...offer, sessionId: await this.sessionSettingsService.getSessionId() },
+    };
     if(query.state) {
       where.accepted = query.state === 'pending' ? IsNull() : query.state === 'accepted' ? true : false;
     }
@@ -54,10 +52,10 @@ export class ApplicationsService {
     return where;
   }
 
-  findAllByEnrollment(enrollmentId: number, query: ApplicationQueryDto): Promise<Application[]> {
+  async findAllByEnrollment(enrollmentId: number, query: ApplicationQueryDto): Promise<Application[]> {
     return this.applicationsRepository.find({
       where: { 
-        ...this.getWhereClause(query),
+        ...await this.getWhereClause(query),
         enrollmentId,
       },
       relations: this.mergeRelations({ 
@@ -66,12 +64,9 @@ export class ApplicationsService {
     });
   }
 
-  findAllByTeacher(teacherId: number, query: ApplicationQueryDto): Promise<Application[]> {
+  async findAllByTeacher(teacherId: number, query: ApplicationQueryDto): Promise<Application[]> {
     return this.applicationsRepository.find({
-      where: { 
-        ...this.getWhereClause(query),
-        offer: { teacher: { id: teacherId } }
-      },
+      where: await this.getWhereClause(query, { teacher: { id: teacherId } }),
       relations: this.mergeRelations({
         enrollment: { user: true },
       }),
@@ -80,9 +75,9 @@ export class ApplicationsService {
 
   async findOne(id: number, user?: RequestUser): Promise<Application> {
     const application = await this.applicationsRepository.findOne({
-      where: { id },
+      where: { id, offer: { sessionId: await this.sessionSettingsService.getSessionId() } },
       relations: this.mergeRelations({
-        enrollment: { user: true },
+        enrollment: { user: true, studyProgram: { domain: true } },
         offer: { teacher: true },
       }),
     });
@@ -151,54 +146,21 @@ export class ApplicationsService {
     if(application.offer.availableSeats <= 0) {
       throw new BadRequestException(translate('errors.applications.increaseOfferLimit'));
     }
-    const paperType = application.offer.domain.paperType;
-    if(!paperType) {
-      throw new BadRequestException(translate('errors.papers.paperTypeNotSet'));
-    }
     application.accepted = true;
-    const paperPayload = {
-      title: application.title,
-      description: application.description,
-      type: paperType,
-      enrollmentId: application.enrollmentId,
-      teacherId: application.offer.teacher.id,
-      topicIds: application.offer.topics.map(t => t.id),
-    };
-    const paper = this.dataSource.getRepository(Paper).create({
-      ...paperPayload,
-      topics: application.offer.topics,
-      enrollment: application.enrollment,
-      teacher: application.offer.teacher,
-      requiredDocuments: [],
-    });
-    paper.requiredDocuments = await this.requiredDocumentsService.getRequiredDocumentsForPaper(paper);
-    const submission = this.dataSource.getRepository(Submission).create({
-      isSubmitted: false,
-      enrollment: application.enrollment,
-    });
+    const { title, description, enrollment, offer: { teacher, topics } } = application;
     await this.dataSource.transaction(async manager => {
       await manager.save(application);
-      // Remove other pending applications of the student
-      await manager.delete(Application, {
-        enrollmentId: application.enrollmentId,
-        accepted: IsNull(),
-      });
-      await manager.save(paper);
-      await manager.save(submission);
-      await this.loggerService.log({
-        name: LogName.PaperCreated,
-        paperId: paper.id,
-        meta: {
-          creationMode: 'applicationAccepted',
-          applicationId: id,
-          payload: paperPayload,
-        }
-      }, { user, manager });
-      await this.loggerService.log({
-        name: LogName.SubmissionCreated,
-        userId: application.enrollment.userId,
-        submissionId: submission.id,
-      }, { user, manager });
+      await this.papersService.saveNew({ title, description, topics, enrollment, teacher }, {
+        creationMode: 'applicationAccepted',
+        applicationId: id,
+        payload: {
+          title,
+          description,
+          enrollmentId: enrollment.id,
+          teacherId: teacher.id,
+          topicIds: topics.map(topic => topic.id),
+        },
+      }, manager, user);
       await this.mailService.sendAcceptedApplicationEmail(application.enrollment.user, application.offer.teacher, application);
     });
     return application;

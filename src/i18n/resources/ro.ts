@@ -32,6 +32,7 @@ export default {
       jobNotFound: 'Importul cu ID-ul {jobId} nu a fost găsit.',
     },
     sessionSettings: {
+      alreadyClosed: 'Sesiunea a fost deja închisă.',
       applicationEndBeforeStart:
         'Data încheierii sesiunii de cereri nu poate fi mai devreme de cea a începerii!',
       documentStartBeforeApplicationStart:
@@ -216,6 +217,8 @@ export default {
         'Studentul este deja înmatriculat la acest program de studii.',
       hasPaper:
         'Înmatricularea nu poate fi ștearsă, deoarece studentul are o lucrare. Rupeți întâi asocierea cu profesorul coordonator.',
+      hasHistory:
+        'Înmatricularea nu poate fi ștearsă, deoarece studentul are o lucrare într-o sesiune anterioară.',
       studyProgramRequired: 'Programul de studii este obligatoriu.',
       validatedPaperReadOnly:
         'Studentul nu poate fi modificat după validarea lucrării acestuia.',

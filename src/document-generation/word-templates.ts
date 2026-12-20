@@ -2,7 +2,7 @@ import * as Word from "docx";
 import { DOMAIN_TYPES, FACULTY_DEAN_NAME, FACULTY_SECRETARY_CHIEF_NAME, FACULTY_WRITTEN_EXAM_SECRETARY_NAME, PAPER_TYPES } from "./constants";
 import { Committee } from "../grading/entities/committee.entity";
 import { Paper } from "../papers/entities/paper.entity";
-import { SessionSettings } from "../common/entities/session-settings.entity";
+import { ExamSession } from "../common/entities/exam-session.entity";
 import { getCatalogName, getPaperTypeName, getStudyProgramName, getSubmissionGrade, getWrittenExamGrade, gradeAverageString } from "./utils";
 import { filterFalsy } from "../lib/utils";
 import { Submission } from "../grading/entities/submission.entity";
@@ -49,7 +49,7 @@ const Percent = (size: number) => ({
   type: Word.WidthType.PERCENTAGE,
 });
 
-export async function CommitteeCatalog({ committee, paperGroups, sessionSettings }: { committee: Committee, paperGroups: Paper[][], sessionSettings: SessionSettings }) {
+export async function CommitteeCatalog({ committee, paperGroups, sessionSettings }: { committee: Committee, paperGroups: Paper[][], sessionSettings: ExamSession }) {
   const document = new Word.Document({
     ...getDefaultDocumentProperties(),
     title: `Catalog comisie ${committee.name} - Sesiunea ${sessionSettings.sessionName}`,
@@ -249,7 +249,7 @@ export async function CommitteeCatalog({ committee, paperGroups, sessionSettings
   return Buffer.from(buffer);
 }
 
-export async function WrittenExamCatalog({ isAfterDisputes = false, submissionPromotionGroups, sessionSettings }: { isAfterDisputes?: boolean; submissionPromotionGroups: Submission[][][]; sessionSettings: SessionSettings }) {
+export async function WrittenExamCatalog({ isAfterDisputes = false, submissionPromotionGroups, sessionSettings }: { isAfterDisputes?: boolean; submissionPromotionGroups: Submission[][][]; sessionSettings: ExamSession }) {
   const document = new Word.Document({
     ...getDefaultDocumentProperties(),
     title: `Catalog proba 1 - Sesiunea ${sessionSettings.sessionName}`,
@@ -398,7 +398,7 @@ export async function WrittenExamCatalog({ isAfterDisputes = false, submissionPr
   return Buffer.from(buffer);
 }
 
-export async function FinalCatalog({ mode, paperPromotionGroups, sessionSettings }: { mode: 'final' | 'centralizing'; paperPromotionGroups: Paper[][][]; sessionSettings: SessionSettings }) {
+export async function FinalCatalog({ mode, paperPromotionGroups, sessionSettings }: { mode: 'final' | 'centralizing'; paperPromotionGroups: Paper[][][]; sessionSettings: ExamSession }) {
   const catalogName = {
     final: 'Catalog final',
     centralizing: 'Catalog centralizator'
@@ -524,7 +524,7 @@ export async function FinalCatalog({ mode, paperPromotionGroups, sessionSettings
                     TableCell({ text: `${i + 1}.`, size }),
                     TableCell({ text: getCatalogName(paper.enrollment.user).toLocaleUpperCase(), alignment: Word.AlignmentType.LEFT, size }),
                     TableCell({ text: paper.enrollment.enrollmentYear.toString(), size }),
-                    referenceDomain.hasWrittenExam && TableCell({ text: getWrittenExamGrade(paper.enrollment.submission)?.toFixed(2) || 'ABSENT', size }),
+                    referenceDomain.hasWrittenExam && TableCell({ text: getWrittenExamGrade(paper.submission)?.toFixed(2) || 'ABSENT', size }),
                     referenceDomain.hasWrittenExam && TableCell({ text: paper.gradeAverage?.toFixed(2) || 'ABSENT', size }),
                     TableCell({ text: getSubmissionGrade(paper)?.toFixed(2) || 'ABSENT', size })
                   ])

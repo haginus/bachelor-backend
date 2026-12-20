@@ -1,7 +1,8 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Paper } from "../entities/paper.entity";
-import { Repository } from "typeorm";
+import { DataSource, Repository } from "typeorm";
+import { Submission } from "../../grading/entities/submission.entity";
 import { SessionSettingsService } from "../../common/services/session-settings.service";
 import { requiredDocumentSpecs } from "../../lib/required-document-specs";
 import { plainToInstance } from "class-transformer";
@@ -13,10 +14,11 @@ export class RequiredDocumentsService {
 
   constructor(
     @InjectRepository(Paper) private readonly papersRepository: Repository<Paper>,
+    private readonly dataSource: DataSource,
     private readonly sessionSettingsService: SessionSettingsService,
   ) {}
 
-  async getRequiredDocumentsByPaperId(paperId: number) {
+  private async findPaper(paperId: number) {
     const paper = await this.papersRepository.findOne({
       where: { id: paperId },
       relations: {
@@ -28,7 +30,7 @@ export class RequiredDocumentsService {
     if(!paper) {
       throw new NotFoundException(translate('errors.papers.doesNotExist'));
     }
-    return this.getRequiredDocumentsForPaper(paper);
+    return paper;
   }
 
   async getRequiredDocumentsForPaper(paper: Paper) {
@@ -43,8 +45,9 @@ export class RequiredDocumentsService {
   }
 
   async updateRequiredDocumentsForPaper(paperId: number) {
-    const requiredDocuments = await this.getRequiredDocumentsByPaperId(paperId);
-    await this.papersRepository.update(paperId, { requiredDocuments });
+    const paper = await this.findPaper(paperId);
+    const requiredDocuments = await this.getRequiredDocumentsForPaper(paper);
+    await this.dataSource.getRepository(Submission).update(paper.submissionId, { requiredDocuments });
     return requiredDocuments;
   }
 

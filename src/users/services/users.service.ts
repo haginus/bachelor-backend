@@ -20,6 +20,7 @@ import { TopicsService } from "../../common/services/topics.service";
 import { ActivationToken } from "../entities/activation-token.entity";
 import { randomBytes } from "crypto";
 import { MailService } from "../../mail/mail.service";
+import { SessionSettingsService } from "../../common/services/session-settings.service";
 import { LoggerService } from "../../common/services/logger.service";
 import { LogName } from "../../lib/enums/log-name.enum";
 import { isStaffRole, StaffRole, UserType } from "../../lib/enums/user-type.enum";
@@ -37,13 +38,13 @@ export class UsersService {
     private readonly dataSource: DataSource,
     private readonly mailService: MailService,
     private readonly loggerService: LoggerService,
+    private readonly sessionSettingsService: SessionSettingsService,
   ) {}
 
   private defaultRelations: FindOptionsRelations<User> = {
     profile: true,
     enrollments: {
       studyProgram: { domain: true },
-      paper: true,
     },
   };
 
@@ -181,12 +182,12 @@ export class UsersService {
       .leftJoinAndSelect('user.enrollments', 'enrollment')
       .leftJoinAndSelect('enrollment.studyProgram', 'studyProgram')
       .leftJoinAndSelect('studyProgram.domain', 'domain')
-      .leftJoinAndSelect('enrollment.paper', 'paper')
       .where('user.id = :id', { id });
     const user = await qb.getOne();
     if(!user) {
       throw new NotFoundException(translate('errors.users.notFound'));
     }
+    await this.enrollmentsService.loadPapers(user.enrollments);
     if(user.roles.includes(UserType.Teacher)) {
       const counters = await this.usersRepository.createQueryBuilder('user')
         .select(['user.id', ...TEACHER_COUNTERS.map(counter => `user.${counter}`)])
@@ -221,6 +222,7 @@ export class UsersService {
     if(!user) {
       throw new NotFoundException();
     }
+    await this.enrollmentsService.loadPapers(user.enrollments);
     return user;
   }
 
@@ -231,10 +233,14 @@ export class UsersService {
       return null;
     }
     manager = manager || this.dataSource.manager;
-    return manager.findOne(User, {
+    const user = await manager.findOne(User, {
       where: { email, disabledAt: IsNull() },
       relations: this.defaultRelations,
     });
+    if(user) {
+      await this.enrollmentsService.loadPapers(user.enrollments);
+    }
+    return user;
   }
 
   /** Checks that an email address can be given to an existing user. */
@@ -365,13 +371,15 @@ export class UsersService {
     }
     this.checkNotDeleted(user);
     await this.dataSource.transaction(async manager => {
-      if(await manager.existsBy(Paper, { teacherId: id })) {
+      // Those from closed sessions are kept, because the account is only disabled
+      const sessionId = await this.sessionSettingsService.getSessionId();
+      if(await manager.existsBy(Paper, { teacherId: id, submission: { sessionId } })) {
         throw new BadRequestException(translate('errors.users.hasPapers'));
       }
-      if(await manager.existsBy(CommitteeMember, { teacherId: id })) {
+      if(await manager.existsBy(CommitteeMember, { teacherId: id, committee: { sessionId } })) {
         throw new BadRequestException(translate('errors.users.hasCommittees'));
       }
-      await this.enrollmentsService.replaceAll(user, [], manager, requestUser);
+      await this.enrollmentsService.removeAll(user, manager, requestUser);
       await manager.update(User, id, { disabledAt: new Date(), roles: [] });
       await this.loggerService.log({ name: LogName.UserDeleted, userId: id, meta: { roles: user.roles } }, { user: requestUser, manager });
     });

@@ -1,12 +1,14 @@
-import { Exclude } from "class-transformer";
 import { isDateInInclusiveRange } from "../../lib/utils";
-import { Column, Entity, PrimaryColumn } from "typeorm";
+import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from "typeorm";
 
+/**
+ * An examination session, along with its settings. Only one is open at a time. The others are
+ * closed and their data cannot change anymore.
+ */
 @Entity()
-export class SessionSettings {
+export class ExamSession {
 
-  @Exclude()
-  @PrimaryColumn({ default: 1 })
+  @PrimaryGeneratedColumn()
   id!: number;
 
   @Column()
@@ -45,6 +47,13 @@ export class SessionSettings {
   @Column({ default: false })
   writtenExamDisputedGradesPublic!: boolean;
 
+  @CreateDateColumn()
+  createdAt!: Date;
+
+  /** Null for the active session */
+  @Column({ type: 'datetime', precision: 6, nullable: true })
+  closedAt!: Date | null;
+
   canApply() {
     return isDateInInclusiveRange(new Date(), this.applyStartDate, this.applyEndDate);
   }
@@ -57,3 +66,6 @@ export class SessionSettings {
     return isDateInInclusiveRange(new Date(), this.fileSubmissionStartDate, this.paperSubmissionEndDate);
   }
 }
+
+/** SQL expression for the ID of the active session, for subqueries that cannot receive parameters */
+export const ACTIVE_SESSION_ID_SQL = '(SELECT exam_session.id FROM exam_session WHERE exam_session.closedAt IS NULL)';

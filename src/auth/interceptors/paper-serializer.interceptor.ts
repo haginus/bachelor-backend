@@ -43,9 +43,10 @@ export function PaperInterceptor(
     }
 
     private serializePaper(paper: Partial<Paper>, user: RequestUser): Partial<Paper> {
-      if(user.type === UserType.Teacher) {
-        paper.requiredDocuments = paper.requiredDocuments?.filter(document => document.category === DocumentCategory.PaperFiles);
-        paper.documents = paper.documents?.filter(document => document.category === DocumentCategory.PaperFiles);
+      const { submission } = paper;
+      if(user.type === UserType.Teacher && submission) {
+        submission.requiredDocuments = submission.requiredDocuments?.filter(document => document.category === DocumentCategory.PaperFiles);
+        submission.documents = submission.documents?.filter(document => document.category === DocumentCategory.PaperFiles);
       }
       if(user.type === UserType.Student || stripGrades) {
         paper.grades = undefined;

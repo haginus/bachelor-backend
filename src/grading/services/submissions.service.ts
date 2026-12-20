@@ -6,6 +6,7 @@ import { SubmissionQueryDto } from "../dto/submission-query.dto";
 import { Paginated } from "../../lib/interfaces/paginated.interface";
 import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { UserType } from "../../lib/enums/user-type.enum";
+import { SessionSettingsService } from "../../common/services/session-settings.service";
 import { LoggerService } from "../../common/services/logger.service";
 import { LogName } from "../../lib/enums/log-name.enum";
 import { DocumentsService } from "../../papers/services/documents.service";
@@ -19,20 +20,22 @@ export class SubmissionsService {
     private readonly dataSource: DataSource,
     private readonly documentsService: DocumentsService,
     private readonly loggerService: LoggerService,
+    private readonly sessionSettingsService: SessionSettingsService,
   ) {}
 
-  private getQueryBuilder() {
+  private async getQueryBuilder() {
     return this.submissionsRepository.createQueryBuilder('submission')
+      .where('submission.sessionId = :sessionId', { sessionId: await this.sessionSettingsService.getSessionId() })
       .leftJoinAndSelect('submission.enrollment', 'enrollment')
       .leftJoinAndSelect('enrollment.user', 'user')
       .leftJoinAndSelect('enrollment.studyProgram', 'studyProgram')
       .leftJoinAndSelect('studyProgram.domain', 'domain')
-      .leftJoinAndSelect('enrollment.paper', 'paper')
+      .leftJoinAndSelect('submission.paper', 'paper')
       .leftJoinAndSelect('submission.writtenExamGrade', 'writtenExamGrade')
   }
 
   async findAll(query: SubmissionQueryDto): Promise<Paginated<Submission>> {
-    const qb = this.getQueryBuilder();
+    const qb = await this.getQueryBuilder();
     if(query.isSubmitted !== undefined) {
       qb.andWhere('submission.isSubmitted = :isSubmitted', { isSubmitted: query.isSubmitted });
     }
@@ -84,7 +87,7 @@ export class SubmissionsService {
   }
 
   async findOne(id: number, user?: RequestUser): Promise<Submission> {
-    const qb = this.getQueryBuilder();
+    const qb = await this.getQueryBuilder();
     qb.andWhere('submission.id = :id', { id });
     const submission = await qb.getOne();
     if(!submission) {
@@ -93,14 +96,14 @@ export class SubmissionsService {
     if(user?.type === UserType.Student && submission.enrollmentId !== user.enrollmentId) {
       throw new ForbiddenException();
     }
-    if(user?.type === UserType.Teacher && submission.enrollment.paper.teacherId !== user.id) {
+    if(user?.type === UserType.Teacher && submission.paper?.teacherId !== user.id) {
       throw new ForbiddenException();
     }
     return submission;
   }
 
   async findOneByEnrollment(enrollmentId: number): Promise<Submission> {
-    const qb = this.getQueryBuilder();
+    const qb = await this.getQueryBuilder();
     qb.andWhere('enrollment.id = :enrollmentId', { enrollmentId });
     const submission = await qb.getOne();
     if(!submission) {
@@ -110,7 +113,7 @@ export class SubmissionsService {
   }
 
   async exportCsv(): Promise<Buffer> {
-    const qb = this.getQueryBuilder();
+    const qb = await this.getQueryBuilder();
     qb.andWhere('submission.isSubmitted = 1');
     qb.andWhere('domain.hasWrittenExam = 1');
     qb.addOrderBy('domain.name', 'ASC').addOrderBy('user.lastName', 'ASC').addOrderBy('user.firstName', 'ASC');
@@ -133,9 +136,9 @@ export class SubmissionsService {
       .leftJoin('submission.enrollment', 'enrollment')
       .leftJoin('enrollment.studyProgram', 'studyProgram')
       .leftJoin('studyProgram.domain', 'domain')
-      .leftJoin('enrollment.paper', 'paper')
       .leftJoin('submission.writtenExamGrade', 'writtenExamGrade')
-      .where('submission.isSubmitted = :isSubmitted', { isSubmitted: true })
+      .where('submission.sessionId = :sessionId', { sessionId: await this.sessionSettingsService.getSessionId() })
+      .andWhere('submission.isSubmitted = :isSubmitted', { isSubmitted: true })
       .andWhere('domain.hasWrittenExam = 1')
       .select('sum(domain.hasWrittenExam)', 'totalWithWrittenExam')
       .addSelect('sum(CASE WHEN writtenExamGrade.submissionId IS NULL THEN 1 ELSE 0 END)', 'notGraded')
@@ -155,11 +158,14 @@ export class SubmissionsService {
     if(submission.isSubmitted) {
       throw new BadRequestException(translate('errors.submissions.alreadyRegistered'));
     }
+    if(!submission.paper) {
+      throw new BadRequestException(translate('errors.papers.notFound'));
+    }
     if(user?.type === UserType.Student) {
-      if(!await this.documentsService.exists(submission.enrollment.paper.id, 'sign_up_form', 'signed')) {
+      if(!await this.documentsService.exists(submission.id, 'sign_up_form', 'signed')) {
         throw new BadRequestException(translate('errors.submissions.signedFormRequired'));
       }
-      if(!await this.documentsService.exists(submission.enrollment.paper.id, 'paper')) {
+      if(!await this.documentsService.exists(submission.id, 'paper')) {
         throw new BadRequestException(translate('errors.submissions.thesisUploadRequired'));
       }
     }

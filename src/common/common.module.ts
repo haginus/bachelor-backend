@@ -3,7 +3,7 @@ import { TopicsController } from './controllers/topics.controller';
 import { TopicsService } from './services/topics.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Topic } from './entities/topic.entity';
-import { SessionSettings } from './entities/session-settings.entity';
+import { ExamSession } from './entities/exam-session.entity';
 import { SessionSettingsController } from './controllers/session-settings.controller';
 import { SessionSettingsService } from './services/session-settings.service';
 import { Log } from './entities/log.entity';
@@ -16,7 +16,7 @@ import { ImportJobsService } from './services/import-jobs.service';
 @Module({
   imports: [
     TypeOrmModule.forFeature([
-      SessionSettings,
+      ExamSession,
       Log,
       Topic
     ]),

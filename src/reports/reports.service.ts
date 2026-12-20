@@ -1,9 +1,12 @@
-import { BadRequestException, Injectable, StreamableFile } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, StreamableFile } from '@nestjs/common';
 import { createReadStream, statSync } from 'fs';
 import { BehaviorSubject } from 'rxjs';
 import { DocumentGenerationService } from '../document-generation/services/document-generation.service';
 import { FileGenerationStatus } from '../lib/interfaces/file-generation-status.interface';
-import { getContentDispositionHeader } from '../lib/utils';
+import { getContentDispositionHeader, getSessionReportStoragePath } from '../lib/utils';
+import { ExamSession } from '../common/entities/exam-session.entity';
+import { SessionSettingsService } from '../common/services/session-settings.service';
+import { captureException } from '@sentry/nestjs';
 import { translate } from '../i18n/translate';
 
 @Injectable()
@@ -11,12 +14,17 @@ export class ReportsService {
 
   constructor(
     private readonly documentGenerationService: DocumentGenerationService,
+    private readonly sessionSettingsService: SessionSettingsService,
   ) {}
 
-  private readonly finalReportGenerationStatus = new BehaviorSubject<FileGenerationStatus>({
-    progress: 0,
-    status: 'not_started',
-  });
+  private readonly logger = new Logger(ReportsService.name);
+
+  /** Status of the final report of the active session */
+  private finalReportGenerationStatus = this.createStatus();
+
+  private createStatus() {
+    return new BehaviorSubject<FileGenerationStatus>({ progress: 0, status: 'not_started' });
+  }
 
   getFinalReportGenerationStatus() {
     return this.finalReportGenerationStatus.asObservable();
@@ -27,16 +35,38 @@ export class ReportsService {
       throw new BadRequestException(translate('errors.reports.alreadyGenerating'));
     }
 
+    // The session may be closed until the report is ready
+    const generationStatus = this.finalReportGenerationStatus;
     this.documentGenerationService.generateFinalReportArchive().subscribe({
       next: (status) => {
-        this.finalReportGenerationStatus.next(status);
+        generationStatus.next(status);
       },
-      error: () => {
-        this.finalReportGenerationStatus.next({
-          progress: this.finalReportGenerationStatus.value.progress,
+      error: (error) => {
+        captureException(error);
+        generationStatus.next({
+          progress: generationStatus.value.progress,
           status: 'failed',
         });
       },
+    });
+  }
+
+  /**
+   * Keeps the official documents of a session as they were when it was closed, because students and
+   * study programs may change later. It continues in the background, so closing does not wait for it.
+   */
+  handleSessionClosed(session: ExamSession) {
+    this.finalReportGenerationStatus.complete();
+    this.finalReportGenerationStatus = this.createStatus();
+    this.sessionSettingsService.runInSession(session, () => {
+      const destination = getSessionReportStoragePath(session.id);
+      this.documentGenerationService.generateFinalReportArchive({ destination, includeDocuments: false }).subscribe({
+        complete: () => this.logger.log(`Saved the report of session ${session.id}.`),
+        error: (error) => {
+          captureException(error);
+          this.logger.error(`Could not save the report of session ${session.id}.`, error?.stack);
+        },
+      });
     });
   }
 

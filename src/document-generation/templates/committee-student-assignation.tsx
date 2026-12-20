@@ -4,14 +4,14 @@ import { globalStyles } from "../global-styles";
 import { Cell as _Cell, HeaderCell, Row } from "../components/table";
 import { PAPER_TYPES } from "../constants";
 import { Committee } from "../../grading/entities/committee.entity";
-import { SessionSettings } from "../../common/entities/session-settings.entity";
+import { ExamSession } from "../../common/entities/exam-session.entity";
 import { Paper } from "../../papers/entities/paper.entity";
 import { User } from "../../users/entities/user.entity";
 import { uniqueArray } from "../../lib/utils";
 
 interface CommitteeStudentAssignationProps {
   committees: Committee[];
-  sessionSettings: SessionSettings;
+  sessionSettings: ExamSession;
 }
 
 const styles = StyleSheet.create({

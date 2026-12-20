@@ -1,40 +1,45 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { SessionSettings } from "../entities/session-settings.entity";
-import { DataSource, In, Repository } from "typeorm";
-import { getDocumentStoragePath, stripTime } from "../../lib/utils";
+import { AsyncLocalStorage } from "async_hooks";
+import { EntityManager, IsNull, Repository } from "typeorm";
+import { ExamSession } from "../entities/exam-session.entity";
+import { stripTime } from "../../lib/utils";
 import { SessionSettingsDto } from "../dto/session-settings.dto";
-import { Log } from "../entities/log.entity";
-import { DocumentReuploadRequest } from "../../papers/entities/document-reupload-request.entity";
-import { Committee } from "../../grading/entities/committee.entity";
-import { Application } from "../../offers/entities/application.entity";
-import { Offer } from "../../offers/entities/offer.entity";
-import { Document } from "../../papers/entities/document.entity";
-import { Enrollment } from "../../users/entities/enrollment.entity";
-import { PaperGrade } from "../../grading/entities/paper-grade.entity";
-import { hasPassed } from "../../document-generation/utils";
-import { Paper } from "../../papers/entities/paper.entity";
-import { Submission } from "../../grading/entities/submission.entity";
-import { rm } from "fs/promises";
 import { translate } from '../../i18n/translate';
 
 @Injectable()
 export class SessionSettingsService {
 
-  private settingsCache: SessionSettings | null = null;
+  private activeSessionCache: ExamSession | null = null;
+  private readonly sessionContext = new AsyncLocalStorage<ExamSession>();
 
   constructor(
-    @InjectRepository(SessionSettings) private readonly sessionSettingsRepository: Repository<SessionSettings>,
-    private readonly dataSource: DataSource,
+    @InjectRepository(ExamSession) private readonly sessionSettingsRepository: Repository<ExamSession>,
   ) {}
 
-  async getSettings(): Promise<SessionSettings> {
-    if (this.settingsCache) {
-      return this.settingsCache;
+  /** Returns the current session: the active one, unless the code runs inside {@link runInSession}. */
+  async getSettings(): Promise<ExamSession> {
+    const session = this.sessionContext.getStore() ?? this.activeSessionCache;
+    if (session) {
+      return session;
     }
-    const settings = await this.getSettingsFromDb() ?? await this.createDefaultSettings();
-    this.settingsCache = settings;
-    return settings;
+    this.activeSessionCache = await this.findActiveSession() ?? await this.startSession();
+    return this.activeSessionCache;
+  }
+
+  /** ID of the current session. Whatever belongs to a session has to be searched only in this one. */
+  async getSessionId(): Promise<number> {
+    return (await this.getSettings()).id;
+  }
+
+  /** Runs a function that reads the data of another session, such as a closed one. */
+  runInSession<T>(session: ExamSession, fn: () => T): T {
+    return this.sessionContext.run(session, fn);
+  }
+
+  /** Has to be called after the active session was replaced. */
+  setActiveSession(session: ExamSession) {
+    this.activeSessionCache = session;
   }
 
   async canApply(): Promise<boolean> {
@@ -89,68 +94,18 @@ export class SessionSettingsService {
       }
     }
     const savedSettings = await this.sessionSettingsRepository.save(updatedSettings);
-    this.settingsCache = savedSettings;
+    this.activeSessionCache = savedSettings;
     return savedSettings;
   }
 
-  async beginNewSession() {
-    const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
-    try {
-      const manager = queryRunner.manager;
-      const papers = await manager.find(Paper, {
-        relations: {
-          grades: true,
-          enrollment: {
-            studyProgram: { domain: true },
-            submission: { writtenExamGrade: true },
-          },
-        },
-      });
-      const passedPapers = papers.filter(paper => paper.enrollment && hasPassed(paper));
-      const passedPaperIds = new Set(passedPapers.map(paper => paper.id));
-
-      await manager.deleteAll(Log);
-      if(passedPapers.length > 0) {
-        // Graduates keep their account, but they can no longer act for this enrollment.
-        await manager.update(Enrollment, { id: In(passedPapers.map(paper => paper.enrollmentId)) }, { graduatedAt: new Date() });
-        await manager.delete(Paper, { id: In([...passedPaperIds]) });
-      }
-      await manager.updateAll(Paper, { isValid: null, scheduledGrading: null });
-      await manager.deleteAll(Submission);
-      await manager.deleteAll(Application);
-      await manager.deleteAll(Offer);
-      await manager.deleteAll(Document);
-      await manager.deleteAll(DocumentReuploadRequest);
-      await manager.deleteAll(PaperGrade);
-      await manager.deleteAll(Committee);
-      // Students that keep their paper register it again in the new session.
-      const keptPapers = papers.filter(paper => paper.enrollment && !passedPaperIds.has(paper.id));
-      if(keptPapers.length > 0) {
-        await manager.insert(Submission, keptPapers.map(paper => ({ enrollmentId: paper.enrollmentId, isSubmitted: false })));
-      }
-      const sessionSettings = await manager.save(this.getDefaultSettings());
-      await queryRunner.commitTransaction();
-      this.settingsCache = sessionSettings;
-      await rm(getDocumentStoragePath(''), { recursive: true, force: true });
-      return sessionSettings;
-    } catch (err) {
-      await queryRunner.rollbackTransaction();
-      throw err;
-    } finally {
-      await queryRunner.release();
-    }
+  private async findActiveSession(): Promise<ExamSession | null> {
+    return this.sessionSettingsRepository.findOne({ where: { closedAt: IsNull() }, order: { id: 'DESC' } });
   }
 
-  private async getSettingsFromDb(): Promise<SessionSettings | null> {
-    return this.sessionSettingsRepository.findOneBy({ id: 1 });
-  }
-
-  private getDefaultSettings(): SessionSettings {
+  /** Adds a session with default settings. The active one has to be closed first. */
+  async startSession(manager: EntityManager = this.sessionSettingsRepository.manager): Promise<ExamSession> {
     const currentDate = stripTime(new Date());
-    return this.sessionSettingsRepository.create({
-      id: 1,
+    return manager.save(manager.create(ExamSession, {
       sessionName: "Sesiune nouă",
       currentPromotion: currentDate.getFullYear().toString(),
       applyStartDate: currentDate,
@@ -163,11 +118,8 @@ export class SessionSettingsService {
       writtenExamDisputeEndDate: null,
       writtenExamGradesPublic: false,
       writtenExamDisputedGradesPublic: false,
-    });
+      closedAt: null,
+    }));
   }
 
-  private async createDefaultSettings(): Promise<SessionSettings> {
-    const defaultSettings = this.getDefaultSettings();
-    return this.sessionSettingsRepository.save(defaultSettings);
-  } 
 }

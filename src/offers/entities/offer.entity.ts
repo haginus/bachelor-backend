@@ -1,14 +1,22 @@
 import { Topic } from "../../common/entities/topic.entity";
 import { Domain } from "../../users/entities/domain.entity";
 import { User } from "../../users/entities/user.entity";
-import { Column, Entity, JoinTable, ManyToMany, ManyToOne, OneToMany, PrimaryGeneratedColumn, VirtualColumn } from "typeorm";
+import { Column, Entity, JoinColumn, JoinTable, ManyToMany, ManyToOne, OneToMany, PrimaryGeneratedColumn, VirtualColumn } from "typeorm";
 import { Application } from "./application.entity";
+import { ExamSession } from "../../common/entities/exam-session.entity";
 
 @Entity()
 export class Offer {
 
   @PrimaryGeneratedColumn()
   id!: number;
+
+  @Column('int')
+  sessionId!: number;
+
+  @ManyToOne(() => ExamSession)
+  @JoinColumn({ name: 'sessionId' })
+  session!: ExamSession;
 
   @Column({ type: 'varchar', length: 1024, nullable: true })
   description!: string;

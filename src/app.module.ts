@@ -22,6 +22,7 @@ import { CsvModule } from './csv/csv.module';
 import { StatisticsModule } from './statistics/statistics.module';
 import { GoogleRecaptchaModule, GoogleRecaptchaNetwork } from '@nestlab/google-recaptcha';
 import { ReportsModule } from './reports/reports.module';
+import { SessionsModule } from './sessions/sessions.module';
 import { FeedbackModule } from './feedback/feedback.module';
 import { SentryModule } from '@sentry/nestjs/setup';
 import { SentryUserInterceptor } from './auth/interceptors/sentry-user.interceptor';
@@ -74,6 +75,7 @@ import { AppI18nModule } from './i18n/app-i18n.module';
     CsvModule,
     StatisticsModule,
     ReportsModule,
+    SessionsModule,
   ],
   controllers: [],
   providers: [

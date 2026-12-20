@@ -7,7 +7,7 @@ import { CommitteeCatalogFooter } from "../components/committee-catalog-footer";
 import { flattenStyles, getCatalogName, getStudyProgramName } from "../utils";
 import { Committee } from "../../grading/entities/committee.entity";
 import { Paper } from "../../papers/entities/paper.entity";
-import { SessionSettings } from "../../common/entities/session-settings.entity";
+import { ExamSession } from "../../common/entities/exam-session.entity";
 
 const styles = StyleSheet.create({
   footer: {
@@ -28,7 +28,7 @@ function Cell({ style, ...props }: React.ComponentProps<typeof _Cell>) {
 interface CommitteeFinalCatalogProps {
   committee: Committee;
   paperPromotionGroups: Paper[][][];
-  sessionSettings: SessionSettings;
+  sessionSettings: ExamSession;
 }
 
 export function CommitteeFinalCatalog({ committee, paperPromotionGroups, sessionSettings }: CommitteeFinalCatalogProps) {

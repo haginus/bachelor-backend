@@ -12,7 +12,7 @@ export class UploadDocumentDto {
   type!: DocumentType;
 
   @IsIntId()
-  paperId!: number;
+  submissionId!: number;
 
   file!: Express.Multer.File;
 

@@ -1,5 +1,5 @@
-import { Column, CreateDateColumn, DeleteDateColumn, Entity, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from "typeorm";
-import { Paper } from "./paper.entity";
+import { Column, CreateDateColumn, DeleteDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from "typeorm";
+import { Submission } from "../../grading/entities/submission.entity";
 import { inclusiveDate } from "../../lib/utils";
 
 @Entity()
@@ -18,10 +18,11 @@ export class DocumentReuploadRequest {
   deadline!: Date;
 
   @Column('int')
-  paperId!: number;
+  submissionId!: number;
 
-  @ManyToOne(() => Paper, (paper) => paper.documentReuploadRequests, { onDelete: 'CASCADE' })
-  paper!: Paper;
+  @ManyToOne(() => Submission, (submission) => submission.documentReuploadRequests, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'submissionId' })
+  submission!: Submission;
 
   @CreateDateColumn()
   createdAt!: Date;

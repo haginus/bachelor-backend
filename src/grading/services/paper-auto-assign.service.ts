@@ -3,6 +3,8 @@ import { DataSource, Equal, In, IsNull, Or } from "typeorm";
 import { Committee } from "../entities/committee.entity";
 import { Paper } from "../../papers/entities/paper.entity";
 import { ImportResponse } from "../../lib/interfaces/import-response.interface";
+import { SessionSettingsService } from "../../common/services/session-settings.service";
+import { Offer } from "../../offers/entities/offer.entity";
 import { ImportJobsService } from "../../common/services/import-jobs.service";
 import { translate } from '../../i18n/translate';
 
@@ -12,30 +14,24 @@ export class PaperAutoAssignService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly importJobsService: ImportJobsService,
+    private readonly sessionSettingsService: SessionSettingsService,
   ) {}
 
   async autoAssignPapers(): Promise<ImportResponse<Paper, Paper>> {
+    const sessionId = await this.sessionSettingsService.getSessionId();
     const committees = await this.dataSource.manager.find(Committee, {
+      where: { sessionId },
       relations: {
         papers: true,
         domains: true,
-        members: {
-          teacher: {
-            offers: { topics: true },
-            papers: { topics: true },
-          }
-        }
+        members: { teacher: true },
       }
     });
+    const topicIdsByTeacher = await this.findTopicIdsByTeacher(committees, sessionId);
     const committeeWrappers = committees.map(committee => {
       const topicIds = new Set<number>();
       committee.members.forEach(member => {
-        member.teacher.offers.forEach(offer => {
-          offer.topics.forEach(topic => topicIds.add(topic.id));
-        });
-        member.teacher.papers.forEach(paper => {
-          paper.topics.forEach(topic => topicIds.add(topic.id));
-        });
+        topicIdsByTeacher.get(member.teacherId)?.forEach(topicId => topicIds.add(topicId));
       });
       return {
         id: committee.id,
@@ -47,11 +43,12 @@ export class PaperAutoAssignService {
     });
     const papers = await this.dataSource.manager.find(Paper, {
       where: {
-        enrollment: {
-          submission: { isSubmitted: true },
+        submission: {
+          sessionId,
+          isSubmitted: true,
+          isValid: Or(IsNull(), Equal(true)),
         },
         committeeId: IsNull(),
-        isValid: Or(IsNull(), Equal(true)),
         type: In(['bachelor', 'diploma']),
       },
       relations: {
@@ -60,8 +57,8 @@ export class PaperAutoAssignService {
         enrollment: {
           user: true,
           studyProgram: { domain: true },
-          submission: true,
-        }
+        },
+        submission: true,
       }
     });
     const importJob = this.importJobsService.createJob(papers, async (paper) => {
@@ -85,5 +82,25 @@ export class PaperAutoAssignService {
       return { result: 'updated', data: paper };
     });
     return importJob.getStatus();
+  }
+
+  /** The topics that the committee members work with in this session, based on their offers and papers */
+  private async findTopicIdsByTeacher(committees: Committee[], sessionId: number): Promise<Map<number, Set<number>>> {
+    const topicIds = new Map<number, Set<number>>();
+    const teacherId = In(committees.flatMap(committee => committee.members.map(member => member.teacherId)));
+    const offers = await this.dataSource.manager.find(Offer, {
+      where: { sessionId, teacher: { id: teacherId } },
+      relations: { topics: true, teacher: true },
+    });
+    const papers = await this.dataSource.manager.find(Paper, {
+      where: { teacherId, submission: { sessionId } },
+      relations: { topics: true, teacher: true },
+    });
+    for(const { teacher, topics } of [...offers, ...papers]) {
+      const teacherTopicIds = topicIds.get(teacher.id) ?? new Set();
+      topics.forEach(topic => teacherTopicIds.add(topic.id));
+      topicIds.set(teacher.id, teacherTopicIds);
+    }
+    return topicIds;
   }
 }

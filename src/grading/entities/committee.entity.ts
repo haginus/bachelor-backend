@@ -1,8 +1,9 @@
-import { AfterLoad, Column, Entity, JoinTable, ManyToMany, OneToMany, PrimaryGeneratedColumn } from "typeorm";
+import { AfterLoad, Column, Entity, JoinColumn, JoinTable, ManyToMany, ManyToOne, OneToMany, PrimaryGeneratedColumn } from "typeorm";
 import { CommitteeMember } from "./committee-member.entity";
 import { CommitteeActivityDay } from "./committee-activity-day.entity";
 import { Paper } from "../../papers/entities/paper.entity";
 import { Domain } from "../../users/entities/domain.entity";
+import { ExamSession } from "../../common/entities/exam-session.entity";
 import { sortCommitteeMembers } from "../../lib/utils";
 
 @Entity()
@@ -10,6 +11,13 @@ export class Committee {
 
   @PrimaryGeneratedColumn()
   id!: number;
+
+  @Column('int')
+  sessionId!: number;
+
+  @ManyToOne(() => ExamSession)
+  @JoinColumn({ name: 'sessionId' })
+  session!: ExamSession;
 
   @Column()
   name!: string;

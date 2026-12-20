@@ -150,6 +150,11 @@ export function getDocumentStoragePath(fileName: string): string {
   return safePath(process.cwd(), 'storage', 'documents', fileName);
 }
 
+/** Where the report of a closed session is kept */
+export function getSessionReportStoragePath(sessionId: number): string {
+  return safePath(process.cwd(), 'storage', 'session-reports', `${sessionId}.zip`);
+}
+
 export function deepDiff(object: Record<any, any>, base: Record<any, any>): Record<any, any> {
   return transform(object, (result, value, key) => {
     if(!isEqual(value, base[key])) {
@@ -162,4 +167,9 @@ export function getContentDispositionHeader(fileName: string): string {
   const asciiFileName = unaccent(fileName);
   const encodedFileName = encodeURIComponent(fileName);
   return `inline; filename="${asciiFileName}"; filename*=UTF-8''${encodedFileName}`;
+}
+
+export function truncateNumber(number: number, decimalPlaces: number) {
+  const factor = Math.pow(10, decimalPlaces);
+  return Math.floor(number * factor) / factor;
 }

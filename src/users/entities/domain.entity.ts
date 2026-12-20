@@ -1,6 +1,7 @@
 import { DomainType } from "../../lib/enums/domain-type.enum";
 import { PaperType } from "../../lib/enums/paper-type.enum";
 import { Column, Entity, OneToMany, PrimaryGeneratedColumn, VirtualColumn } from "typeorm";
+import { ACTIVE_SESSION_ID_SQL } from "../../common/entities/exam-session.entity";
 import { StudyProgram } from "./study-program.entity";
 import { Offer } from "../../offers/entities/offer.entity";
 
@@ -48,7 +49,7 @@ export class Domain {
     query: (alias) => `
       SELECT COUNT(offer.id)
       FROM offer
-      WHERE offer.domainId = ${alias}.id
+      WHERE offer.domainId = ${alias}.id AND offer.sessionId = ${ACTIVE_SESSION_ID_SQL}
     `,
     select: false,
   })

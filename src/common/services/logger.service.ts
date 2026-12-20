@@ -3,16 +3,21 @@ import { DataSource, EntityManager } from "typeorm";
 import { Log } from "../entities/log.entity";
 import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { LogSeverity } from "../../lib/enums/log-severity.enum";
+import { SessionSettingsService } from "./session-settings.service";
 
 @Injectable()
 export class LoggerService {
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly sessionSettingsService: SessionSettingsService,
+  ) {}
 
-  log(logInput: LogInput, options: LogOptions = {}): Promise<Log> {
+  async log(logInput: LogInput, options: LogOptions = {}): Promise<Log> {
     const manager = options.manager || this.dataSource.manager;
     const log = manager.create(Log, {
       ...logInput,
+      sessionId: await this.sessionSettingsService.getSessionId(),
       byUserId: options.user?.id || null,
       impersonatedByUserId: options.user?._impersonatedBy || null,
       severity: logInput.severity || LogSeverity.Info,
@@ -21,7 +26,7 @@ export class LoggerService {
   }
 }
 
-type LogInput = Partial<Omit<Log, 'id' | 'timestamp' | 'byUserId' | 'impersonatedByUserId'>> & {
+type LogInput = Partial<Omit<Log, 'id' | 'sessionId' | 'timestamp' | 'byUserId' | 'impersonatedByUserId'>> & {
   name: Log['name'];
 };
 type LogOptions = {

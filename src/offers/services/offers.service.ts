@@ -6,6 +6,7 @@ import { UsersService } from "../../users/services/users.service";
 import { UserType } from "../../lib/enums/user-type.enum";
 import { OfferDto } from "../dto/offer.dto";
 import { DomainsService } from "../../users/services/domains.service";
+import { SessionSettingsService } from "../../common/services/session-settings.service";
 import { TopicsService } from "../../common/services/topics.service";
 import { translate } from '../../i18n/translate';
 
@@ -17,12 +18,14 @@ export class OffersService {
     private readonly domainsService: DomainsService,
     private readonly usersService: UsersService,
     private readonly topicsService: TopicsService,
+    private readonly sessionSettingsService: SessionSettingsService,
   ) {}
 
-  private getQueryBuilder({ withTeacher = true, detailed = false }: { withTeacher?: boolean; detailed?: boolean } = {}) {
+  private async getQueryBuilder({ withTeacher = true, detailed = false }: { withTeacher?: boolean; detailed?: boolean } = {}) {
     let qb = this.offersRepository.createQueryBuilder('offer')
       .leftJoinAndSelect('offer.domain', 'domain')
       .leftJoinAndSelect('offer.topics', 'topic')
+      .where('offer.sessionId = :sessionId', { sessionId: await this.sessionSettingsService.getSessionId() });
     if(withTeacher) {
       qb = qb.leftJoinAndSelect('offer.teacher', 'teacher').leftJoinAndSelect('teacher.profile', 'profile');
     }
@@ -33,14 +36,14 @@ export class OffersService {
   }
 
   async findAllByTeacher(teacherId: number): Promise<Offer[]> {
-    return this.getQueryBuilder({ withTeacher: false, detailed: true })
-      .where('offer.teacherId = :teacherId', { teacherId })
+    return (await this.getQueryBuilder({ withTeacher: false, detailed: true }))
+      .andWhere('offer.teacherId = :teacherId', { teacherId })
       .getMany();
   }
 
   async findOne(id: number, detailed = false): Promise<Offer> {
-    const offer = await this.getQueryBuilder({ detailed })
-      .where('offer.id = :id', { id })
+    const offer = await (await this.getQueryBuilder({ detailed }))
+      .andWhere('offer.id = :id', { id })
       .getOne();
     if(!offer) {
       throw new NotFoundException();
@@ -61,6 +64,7 @@ export class OffersService {
     const offer = this.offersRepository.create({
       ...dto,
       ...relations,
+      sessionId: await this.sessionSettingsService.getSessionId(),
     });
     await this.offersRepository.save(offer);
     return this.findOne(offer.id);

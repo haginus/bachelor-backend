@@ -27,6 +27,30 @@ Run `npm run start:dev` to run the app in development mode.
 Run `npm run build` to build the app. Then, you can run it in production by exporting the `NODE_ENV=production`
 environment variable in your bash and running `npm run start`.
 
+## Examination sessions
+
+Each examination session is a row in `exam_session`, which also holds its settings. Only one
+is active (`closedAt` is null). Submissions, offers, committees and logs refer to their
+session, and papers and documents refer to a submission.
+
+`SessionSettingsService.getSettings()` returns the current session. Everything that belongs to
+a session has to be searched only in that one, including when searching by ID, so that the data
+of closed sessions cannot be changed by mistake.
+
+A submission is a student's registration for a session. It holds their documents and whether
+they were accepted. It is kept if the student changes their paper, so they do not have to upload
+the same documents again.
+
+Starting a new session closes the active one without deleting anything:
+
+- the grades and the result of each student that took part are saved in `submission_result`;
+- students that passed are marked as graduates, the others take a copy of their paper to the new session;
+- the final report is saved in `storage/session-reports`, without the uploaded documents, which stay
+  in `storage/documents`. It is generated in the background.
+
+The `ExamSessions1797770000000` migration turns the existing settings into the first session. It
+cannot be reverted, so back up the database first.
+
 ## Internationalisation
 
 The API uses the same `nestjs-i18n` setup as FMI Identity. Romanian (`ro`) is the
@@ -63,7 +87,7 @@ validation runs, rather than at application startup:
 
 `src/i18n/types.ts` defines `AppLocaleId`, language normalisation and the
 `TranslatableString` map (`{ ro: string; en: string }`). Required document titles and
-optional upload instructions use this map in both the definitions and each paper's
+optional upload instructions use this map in both the definitions and each submission's
 stored `requiredDocuments` snapshot. The API always returns both languages; the frontend
 selects the display text with its `translate` pipe. Archive and download filenames,
 official reports and document titles in Romanian emails explicitly use `ro`.

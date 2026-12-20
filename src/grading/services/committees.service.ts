@@ -15,6 +15,7 @@ import { UserType } from "../../lib/enums/user-type.enum";
 import { GradePaperDto } from "../dto/grade-paper.dto";
 import { DocumentGenerationService } from "../../document-generation/services/document-generation.service";
 import { SchedulePapersDto } from "../dto/schedule-papers.dto";
+import { SessionSettingsService } from "../../common/services/session-settings.service";
 import { LoggerService } from "../../common/services/logger.service";
 import { LogName } from "../../lib/enums/log-name.enum";
 import { translate } from '../../i18n/translate';
@@ -30,6 +31,7 @@ export class CommitteesService {
     private readonly documentGenerationService: DocumentGenerationService,
     private readonly dataSource: DataSource,
     private readonly loggerService: LoggerService,
+    private readonly sessionSettingsService: SessionSettingsService,
   ) {}
 
   private readonly defaultRelations: FindOptionsRelations<Committee> = {
@@ -43,6 +45,7 @@ export class CommitteesService {
 
   async findAll(): Promise<Committee[]> {
     return this.committeesRepository.find({
+      where: { sessionId: await this.sessionSettingsService.getSessionId() },
       relations: this.defaultRelations,
     });
   }
@@ -51,6 +54,7 @@ export class CommitteesService {
     return this.committeesRepository.find({
       relations: this.defaultRelations,
       where: {
+        sessionId: await this.sessionSettingsService.getSessionId(),
         members: {
           teacher: { id: teacherId },
         },
@@ -60,7 +64,7 @@ export class CommitteesService {
 
   async findOne(id: number, user?: RequestUser): Promise<Committee> {
     const committee = await this.committeesRepository.findOne({
-      where: { id },
+      where: { id, sessionId: await this.sessionSettingsService.getSessionId() },
       relations: {
         ...this.defaultRelations,
         domains: {
@@ -69,13 +73,12 @@ export class CommitteesService {
         papers: {
           enrollment: {
             user: true,
-            submission: true,
             studyProgram: {
               domain: true,
             },
           },
+          submission: { documents: true },
           teacher: true,
-          documents: true,
           grades: {
             committeeMember: {
               teacher: true
@@ -95,7 +98,7 @@ export class CommitteesService {
 
   private async _findOneMin(id: number, user?: RequestUser): Promise<Committee> {
     const committee = await this.committeesRepository.findOne({
-      where: { id },
+      where: { id, sessionId: await this.sessionSettingsService.getSessionId() },
       relations: {
         ...this.defaultRelations,
         domains: {
@@ -175,6 +178,7 @@ export class CommitteesService {
     const committee = this.committeesRepository.create({
       ...dto,
       ...relations,
+      sessionId: await this.sessionSettingsService.getSessionId(),
     });
     return this.committeesRepository.save(committee);
   }
@@ -206,22 +210,23 @@ export class CommitteesService {
     const domainSet = new Set(committee.domains.map(d => d.id));
     const papersSet = new Set(paperIds);
     const papers = await this.dataSource.getRepository(Paper).find({
-      where: { id: In(paperIds) },
+      where: { id: In(paperIds), submission: { sessionId: committee.sessionId } },
       relations: {
         committee: true,
-        enrollment: { studyProgram: { domain: true }, submission: true },
+        enrollment: { studyProgram: { domain: true } },
+        submission: true,
       }
     });
     if(papers.length !== paperIds.length) {
       throw new NotFoundException(translate('errors.committees.papersNotFound'));
     }
-    if(papers.some(paper => !paper.enrollment.submission?.isSubmitted)) {
+    if(papers.some(paper => !paper.submission.isSubmitted)) {
       throw new BadRequestException(translate('errors.committees.papersNotRegistered'));
     }
     if(papers.some(paper => !domainSet.has(paper.enrollment.studyProgram.domain.id))) {
       throw new BadRequestException(translate('errors.committees.paperDomainMismatch'));
     }
-    if(papers.some(paper => paper.isValid === false)) {
+    if(papers.some(paper => paper.submission.isValid === false)) {
       throw new BadRequestException(translate('errors.committees.invalidPapers'));
     }
     const newPapers = papers.filter(paper => !paper.committee);
@@ -310,7 +315,7 @@ export class CommitteesService {
   }
 
   async generateCommitteeFile(committeeId: number, fileName: string, user?: RequestUser): Promise<StreamableFile> {
-    const committee = await this._findOneMin(committeeId);
+    const committee = await this._findOneMin(committeeId, user);
     const checkCanGenerateFiles = () => {
       if(user && user.type !== UserType.Admin && user.type !== UserType.Secretary) {
         this.checkCommitteeMembership(committee, user, ['canGenerateFiles']);

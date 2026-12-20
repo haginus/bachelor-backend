@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, DeleteDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from "typeorm";
-import { Paper } from "./paper.entity";
+import { Submission } from "../../grading/entities/submission.entity";
 import { User } from "../../users/entities/user.entity";
 import { DocumentType } from "../../lib/enums/document-type.enum";
 import { DocumentCategory } from "../../lib/enums/document-category.enum";
@@ -31,10 +31,11 @@ export class Document {
   uploadedById!: number | null;
 
   @Column('int')
-  paperId!: number;
+  submissionId!: number;
 
-  @ManyToOne(() => Paper, (paper) => paper.documents, { onDelete: 'CASCADE' })
-  paper!: Paper;
+  @ManyToOne(() => Submission, (submission) => submission.documents, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'submissionId' })
+  submission!: Submission;
 
   @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'uploadedById' })

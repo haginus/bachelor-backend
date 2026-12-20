@@ -1,14 +1,14 @@
 import React from 'react';
 import { getStudentDirectoryName } from '../utils';
 import { Domain } from '../../users/entities/domain.entity';
-import { Enrollment } from '../../users/entities/enrollment.entity';
+import { Paper } from '../../papers/entities/paper.entity';
 
 interface StudentListProps {
   domain: Domain;
-  enrollments: Enrollment[];
+  papers: Paper[];
 }
 
-export function StudentList({ domain, enrollments }: StudentListProps) {
+export function StudentList({ domain, papers }: StudentListProps) {
   return (
     <html>
       <head>
@@ -30,7 +30,8 @@ export function StudentList({ domain, enrollments }: StudentListProps) {
             <th style={styles.tableBorder}>Notă lucrare</th>
             <th style={styles.tableBorder}>Documente</th>
           </tr>
-          {enrollments.map((enrollment, i) => {
+          {papers.map((paper, i) => {
+            const { enrollment } = paper;
             let dataLink = getStudentDirectoryName(enrollment);
             return (
               <tr key={enrollment.id} style={styles.tableBorder}>
@@ -39,10 +40,10 @@ export function StudentList({ domain, enrollments }: StudentListProps) {
                 <td style={styles.tableCell}>{enrollment.user.firstName}</td>
                 <td style={styles.tableCell}>{enrollment.studyProgram.name}</td>
                 <td style={styles.tableCell}>{enrollment.groupName}</td>
-                <td style={styles.tableCell}>{enrollment.paper?.title}</td>
-                <td style={styles.tableCell}>{enrollment.paper?.teacher?.fullName}</td>
-                <td style={styles.tableCell}>{enrollment.paper?.committee?.name}</td>
-                <td style={styles.tableCell}>{enrollment.paper?.gradeAverage}</td>
+                <td style={styles.tableCell}>{paper.title}</td>
+                <td style={styles.tableCell}>{paper.teacher?.fullName}</td>
+                <td style={styles.tableCell}>{paper.committee?.name}</td>
+                <td style={styles.tableCell}>{paper.gradeAverage}</td>
                 <td style={styles.tableCell}>
                   <a href={dataLink} target="_blank">
                     Vezi documentele

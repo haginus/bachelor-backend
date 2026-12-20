@@ -2,7 +2,7 @@ import { DocumentCategory } from "../../lib/enums/document-category.enum";
 import { DocumentType } from "../../lib/enums/document-type.enum";
 
 export class CreateDocumentDto {
-  paperId!: number;
+  submissionId!: number;
   name!: string;
   category!: DocumentCategory;
   type!: DocumentType;

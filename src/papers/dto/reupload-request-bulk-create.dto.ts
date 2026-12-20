@@ -6,7 +6,7 @@ import { IsIntId } from "../../lib/decorators/is-int-id.decorator";
 export class DocumentReuploadRequestBulkCreateDto {
 
   @IsIntId()
-  paperId!: number;
+  submissionId!: number;
 
   @ValidateNested({ each: true })
   @Type(() => DocumentReuploadRequestDto)

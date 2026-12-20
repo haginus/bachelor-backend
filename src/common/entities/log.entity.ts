@@ -5,6 +5,7 @@ import { DocumentReuploadRequest } from "../../papers/entities/document-reupload
 import { Document } from "../../papers/entities/document.entity";
 import { Paper } from "../../papers/entities/paper.entity";
 import { User } from "../../users/entities/user.entity";
+import { ExamSession } from "./exam-session.entity";
 import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
 
 @Entity()
@@ -24,6 +25,14 @@ export class Log {
 
   @Column({ type: 'json', nullable: true })
   meta!: Record<string, any> | null;
+
+  /** The session that was active at the time */
+  @Column('int')
+  sessionId!: number;
+
+  @ManyToOne(() => ExamSession)
+  @JoinColumn({ name: 'sessionId' })
+  session!: ExamSession;
 
   @Column('int', { nullable: true })
   byUserId!: number | null;

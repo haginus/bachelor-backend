@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Patch, Post } from "@nestjs/common";
+import { Body, Controller, Get, Patch } from "@nestjs/common";
 import { SessionSettingsService } from "../services/session-settings.service";
 import { Public } from "../../auth/decorators/public.decorator";
 import { UserTypes } from "../../auth/decorators/user-types.decorator";
@@ -23,12 +23,5 @@ export class SessionSettingsController {
   @Patch()
   async updateSettings(@Body() dto: SessionSettingsDto) {
     return this.sessionSettingsService.updateSettings(dto);
-  }
-
-  @UserTypes(UserType.Admin)
-  @Sudo()
-  @Post("new")
-  async beginNewSession() {
-    return this.sessionSettingsService.beginNewSession();
   }
 }

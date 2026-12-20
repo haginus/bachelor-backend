@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, NotImplementedException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Paper } from "../entities/paper.entity";
-import { FindOptionsRelations, In, Repository, DataSource, IsNull } from "typeorm";
+import { FindOptionsRelations, FindOptionsWhere, In, Repository, DataSource, IsNull, EntityManager } from "typeorm";
 import { merge } from "lodash";
 import { PaperQueryDto } from "../dto/paper-query.dto";
 import { Paginated } from "../../lib/interfaces/paginated.interface";
@@ -48,11 +48,12 @@ export class PapersService {
   defaultRelations: FindOptionsRelations<Paper> = {
     enrollment: {
       user: true,
-      submission: true,
+    },
+    submission: {
+      documents: true,
+      documentReuploadRequests: true,
     },
     teacher: true,
-    documents: true,
-    documentReuploadRequests: true,
     topics: true,
     committee: true,
   };
@@ -62,8 +63,16 @@ export class PapersService {
   }
 
   async findOne(id: number, user?: RequestUser): Promise<Paper> {
+    return this.findOneWhere({ id }, user);
+  }
+
+  async findOneBySubmission(submissionId: number, user?: RequestUser): Promise<Paper> {
+    return this.findOneWhere({ submissionId }, user);
+  }
+
+  private async findOneWhere(where: FindOptionsWhere<Paper>, user?: RequestUser): Promise<Paper> {
     const paper = await this.papersRepository.findOne({
-      where: { id },
+      where: { ...where, ...await this.getSessionFilter() },
       relations: this.defaultRelations,
     });
     if(!paper) {
@@ -77,9 +86,13 @@ export class PapersService {
     return paper;
   }
 
+  private async getSessionFilter(): Promise<FindOptionsWhere<Paper>> {
+    return { submission: { sessionId: await this.sessionSettingsService.getSessionId() } };
+  }
+
   async findOneByEnrollment(enrollmentId: number): Promise<Paper> {
     const paper = await this.papersRepository.findOne({
-      where: { enrollmentId },
+      where: { enrollmentId, ...await this.getSessionFilter() },
       relations: this.mergeRelations({ 
         committee: { 
           members: { teacher: true }, 
@@ -100,11 +113,11 @@ export class PapersService {
 
   async findAllByTeacher(teacherId: number): Promise<Paper[]> {
     return this.papersRepository.find({
-      where: { teacher: { id: teacherId } },
+      where: { teacherId, ...await this.getSessionFilter() },
       relations: this.mergeRelations({ 
         teacher: false, 
         enrollment: { studyProgram: true },
-        documentReuploadRequests: false,
+        submission: { documentReuploadRequests: false },
         grades: true,
       }),
     });
@@ -117,11 +130,13 @@ export class PapersService {
       .leftJoinAndSelect('paper.teacher', 'teacher')
       .leftJoinAndSelect('paper.topics', 'topics')
       .leftJoinAndSelect('paper.committee', 'committee')
-      .leftJoinAndSelect('enrollment.submission', 'submission');
+      .innerJoinAndSelect('paper.submission', 'submission', 'submission.sessionId = :sessionId', {
+        sessionId: await this.sessionSettingsService.getSessionId(),
+      });
     
     if(query.minified !== true) {
-      qb.leftJoinAndSelect('paper.documents', 'documents')
-        .leftJoinAndSelect('paper.documentReuploadRequests', 'documentReuploadRequests')
+      qb.leftJoinAndSelect('submission.documents', 'documents')
+        .leftJoinAndSelect('submission.documentReuploadRequests', 'documentReuploadRequests')
         .leftJoinAndSelect('paper.grades', 'grades')
         .leftJoinAndSelect('grades.committeeMember', 'committeeMember')
         .leftJoinAndSelect('committeeMember.teacher', 'committeeMemberTeacher');
@@ -129,11 +144,11 @@ export class PapersService {
     
     if(query.validity) {
       if(query.validity === 'not_invalid') {
-        qb.andWhere('(paper.isValid IS NULL OR paper.isValid = TRUE)');
+        qb.andWhere('(submission.isValid IS NULL OR submission.isValid = TRUE)');
       } else if(query.validity === 'not_validated') {
-        qb.andWhere('paper.isValid IS NULL');
+        qb.andWhere('submission.isValid IS NULL');
       } else {
-        qb.andWhere('paper.isValid = :isValid', { isValid: query.validity === 'valid' });
+        qb.andWhere('submission.isValid = :isValid', { isValid: query.validity === 'valid' });
       }
     }
     if(query.title) {
@@ -221,68 +236,81 @@ export class PapersService {
       where: { id: dto.enrollmentId, graduatedAt: IsNull() },
       relations: { 
         user: true,
-        paper: true,
         studyProgram: { domain: true },
       },
     });
     if(!enrollment) {
       throw new BadRequestException(translate('errors.papers.studentNotFound'));
     }
-    if(enrollment.paper) {
+    if(await this.papersRepository.existsBy({ enrollmentId: enrollment.id, ...await this.getSessionFilter() })) {
       throw new BadRequestException(translate('errors.papers.studentAlreadyAssigned'));
     }
     const teacher = await this.dataSource.getRepository(User).findOneByOrFail({ id: dto.teacherId, roles: HasRole(UserType.Teacher) }).catch(() => {
       throw new BadRequestException(translate('errors.papers.teacherNotFound'));
     });
-    const paperType = enrollment.studyProgram.domain.paperType;
-    if(!paperType) {
-      throw new BadRequestException(translate('errors.papers.paperTypeNotSet'));
-    }
     const topics = await this.topicsService.findByIds(dto.topicIds);
-    const paper = this.dataSource.getRepository(Paper).create({
-      ...dto,
-      type: paperType,
-      topics,
-      enrollment,
-      teacher,
-      requiredDocuments: [],
-    });
-    paper.requiredDocuments = await this.requiredDocumentsService.getRequiredDocumentsForPaper(paper);
     return this.dataSource.transaction(async manager => {
-      const savedPaper = await manager.save(paper);
-      // Remove all pending applications
-      await manager.delete(Application, {
-        enrollmentId: enrollment.id,
-        accepted: IsNull(),
-      });
-      const submission = manager.getRepository(Submission).create({
-        isSubmitted: false,
-        enrollment,
-      });
-      await manager.save(submission);
-      await this.loggerService.log({
-        name: LogName.SubmissionCreated,
-        userId: enrollment.userId,
-        submissionId: submission.id,
-      }, { user, manager });
-      await this.loggerService.log({ 
-        name: LogName.PaperCreated,
-        paperId: savedPaper.id,
-        meta: { 
-          payload: dto,
-          creationMode: 'manual',
-        },
-      }, { user, manager });
-      await this.mailService.sendPaperCreatedEmail(savedPaper).catch((e) => {
+      const { title, description } = dto;
+      const paper = await this.saveNew({ title, description, topics, enrollment, teacher }, { payload: dto, creationMode: 'manual' }, manager, user);
+      await this.mailService.sendPaperCreatedEmail(paper).catch((e) => {
         captureException(e);
       });
-      return savedPaper;
+      return paper;
     });
+  }
+
+  /**
+   * Saves a student's paper for the current session. The student is registered at the same time,
+   * unless they were already registered with a previous paper.
+   */
+  async saveNew(
+    details: Pick<Paper, 'title' | 'description' | 'topics' | 'enrollment' | 'teacher'>,
+    logMeta: Record<string, any>,
+    manager: EntityManager,
+    user?: RequestUser,
+  ): Promise<Paper> {
+    const { enrollment } = details;
+    const type = enrollment.studyProgram.domain.paperType;
+    if(!type) {
+      throw new BadRequestException(translate('errors.papers.paperTypeNotSet'));
+    }
+    const paper = manager.create(Paper, { ...details, type, enrollmentId: enrollment.id });
+    const requiredDocuments = await this.requiredDocumentsService.getRequiredDocumentsForPaper(paper);
+    const sessionId = await this.sessionSettingsService.getSessionId();
+    const existingSubmission = await manager.findOneBy(Submission, { enrollmentId: enrollment.id, sessionId });
+    const submission = await manager.save(manager.create(Submission, {
+      ...existingSubmission,
+      enrollmentId: enrollment.id,
+      sessionId,
+      isSubmitted: false,
+      isValid: null,
+      requiredDocuments,
+    }));
+    if(!existingSubmission) {
+      await this.loggerService.log({ name: LogName.SubmissionCreated, userId: enrollment.userId, submissionId: submission.id }, { user, manager });
+    }
+    paper.submission = submission;
+    await manager.save(paper);
+    await this.loggerService.log({ name: LogName.PaperCreated, paperId: paper.id, meta: logMeta }, { user, manager });
+    // Remove all pending applications
+    const pendingApplications = await this.findApplicationIds(enrollment.id, IsNull(), manager);
+    if(pendingApplications.length > 0) {
+      await manager.delete(Application, pendingApplications);
+    }
+    return paper;
+  }
+
+  private async findApplicationIds(enrollmentId: number, accepted: FindOptionsWhere<Application>['accepted'], manager: EntityManager): Promise<number[]> {
+    const applications = await manager.find(Application, {
+      select: { id: true },
+      where: { enrollmentId, accepted, offer: { sessionId: await this.sessionSettingsService.getSessionId() } },
+    });
+    return applications.map(({ id }) => id);
   }
 
   async update(paperId: number, dto: UpdatePaperDto, user?: RequestUser): Promise<{ result: Paper; documentsGenerated?: boolean; }> {
     const paper = await this.findOne(paperId, user);
-    if(paper.isValid !== null) {
+    if(paper.submission.isValid !== null) {
       throw new BadRequestException(translate('errors.papers.validatedPaperReadOnly'));
     }
     if(user?.type === UserType.Student) {
@@ -329,13 +357,13 @@ export class PapersService {
   /** Generates the registration documents from the student's current details, replacing outdated ones. */
   async generateDocuments(paperId: number, user?: RequestUser): Promise<Paper> {
     const paper = await this.findOne(paperId, user);
-    if(paper.isValid !== null) {
+    if(paper.submission.isValid !== null) {
       throw new BadRequestException(translate('errors.papers.validatedPaperReadOnly'));
     }
     if(user?.type === UserType.Student && !await this.sessionSettingsService.canUploadSecretaryFiles()) {
       // As a last resort, check if there are reupload requests for the generated documents
       const requests = await this.dataSource.getRepository(DocumentReuploadRequest).find({
-        where: { paperId, documentName: In(['sign_up_form', 'liquidation_form']) },
+        where: { submissionId: paper.submissionId, documentName: In(['sign_up_form', 'liquidation_form']) },
       });
       if(!requests.some(request => request.isActive())) {
         throw new BadRequestException(translate('errors.documents.outsideModificationPeriod'));
@@ -354,10 +382,11 @@ export class PapersService {
 
   async validate(dto: ValidatePaperDto, user?: RequestUser): Promise<Paper> {
     const paper = await this.findOne(dto.paperId);
-    if(!paper.enrollment.submission?.isSubmitted) {
+    const { submission } = paper;
+    if(!submission.isSubmitted) {
       throw new BadRequestException(translate('errors.papers.notRegistered'));
     }
-    if(paper.isValid !== null) {
+    if(submission.isValid !== null) {
       throw new BadRequestException(translate('errors.papers.alreadyValidated'));
     }
     if(dto.isValid) {
@@ -366,16 +395,16 @@ export class PapersService {
         throw new BadRequestException(translate('errors.papers.insufficientAverage'));
       }
       if(!dto.ignoreRequiredDocuments) {
-        const missingDocuments = paper.getMissingRequiredDocuments().filter(document => document.uploadBy === 'student');
+        const missingDocuments = submission.getMissingRequiredDocuments().filter(document => document.uploadBy === 'student');
         if(missingDocuments.length > 0) {
           throw new BadRequestException(translate('errors.papers.missingRequiredDocuments', { documents: missingDocuments.map(d => translateString(d.title)).join(', ') }));
         }
       }
-      paper.isValid = true;
-      const signUpForm = paper.documents.find(document => document.name === 'sign_up_form' && document.type === 'signed');
+      const signUpForm = submission.documents.find(document => document.name === 'sign_up_form' && document.type === 'signed');
       return this.dataSource.transaction(async manager => {
-        await manager.save(paper);
-        await this.loggerService.log({ name: LogName.PaperValidated, paperId: paper.id }, { user, manager });
+        submission.isValid = true;
+        await manager.update(Submission, submission.id, { isValid: true });
+        await this.loggerService.log({ name: LogName.PaperValidated, submissionId: submission.id, paperId: paper.id }, { user, manager });
         if(dto.generalAverage && dto.generalAverage !== paper.enrollment.generalAverage) {
           paper.enrollment.generalAverage = generalAverage;
           await manager.update(Enrollment, paper.enrollmentId, { generalAverage });
@@ -391,70 +420,71 @@ export class PapersService {
         if(signUpForm) {
           const generationProps = await this.documentGenerationService.getStudentDocumentGenerationProps(paper.id, paper.enrollment.userId, manager);
           const documentContent = await this.documentGenerationService.generatePaperDocument('sign_up_form', generationProps);
-          await this.documentsService.updateDocumentContent(signUpForm, documentContent, manager);
+          await this.documentsService.updateDocumentContent(signUpForm, paper.id, documentContent, manager);
         }
         return paper;
       });
     } else {
       return this.dataSource.transaction(async manager => {
-        paper.isValid = false;
-        paper.scheduledGrading = null;
-        if(paper.committee) {
-          await this.loggerService.log({ name: LogName.PaperUnassigned, paperId: paper.id, meta: { fromCommitteeId: paper.committee.id } }, { user, manager });
-          paper.committee = null;
-        }
-        if(paper.enrollment.submission) {
-          paper.enrollment.submission.isSubmitted = false;
-          await manager.save(paper.enrollment.submission);
-          await this.loggerService.log({
-            name: LogName.SubmissionUnsubmitted,
-            userId: paper.enrollment.userId,
-            submissionId: paper.enrollment.submission.id,
-          }, { user, manager });
-        }
-        await this.loggerService.log({ name: LogName.PaperInvalidated, paperId: paper.id }, { user, manager });
-        return manager.save(paper);
+        await this.unassign(paper, manager, user);
+        await this.unsubmit(paper, manager, user);
+        submission.isValid = false;
+        await manager.update(Submission, submission.id, { isValid: false });
+        await this.loggerService.log({ name: LogName.PaperInvalidated, submissionId: submission.id, paperId: paper.id }, { user, manager });
+        return paper;
       });
     }
   }
 
+  /** Removes the paper from its committee. */
+  private async unassign(paper: Paper, manager: EntityManager, user?: RequestUser) {
+    if(paper.committee) {
+      await this.loggerService.log({ name: LogName.PaperUnassigned, paperId: paper.id, meta: { fromCommitteeId: paper.committee.id } }, { user, manager });
+    }
+    paper.committee = null;
+    paper.scheduledGrading = null;
+    await manager.update(Paper, paper.id, { committee: null, scheduledGrading: null });
+  }
+
+  private async unsubmit({ submission, enrollment }: Paper, manager: EntityManager, user?: RequestUser) {
+    if(!submission.isSubmitted) return;
+    submission.isSubmitted = false;
+    await manager.update(Submission, submission.id, { isSubmitted: false });
+    await this.loggerService.log({ name: LogName.SubmissionUnsubmitted, userId: enrollment.userId, submissionId: submission.id }, { user, manager });
+  }
+
   async undoValidation(paperId: number, user?: RequestUser): Promise<Paper> {
     const paper = await this.findOne(paperId);
-    if(paper.isValid === null) {
+    const { submission } = paper;
+    if(submission.isValid === null) {
       throw new BadRequestException(translate('errors.papers.notValidated'));
     }
-    paper.isValid = null;
     return this.dataSource.transaction(async manager => {
-      await this.loggerService.log({ name: LogName.PaperCancelledValidation, paperId: paper.id }, { user, manager });
-      return manager.save(paper);;
+      submission.isValid = null;
+      await manager.update(Submission, submission.id, { isValid: null });
+      await this.loggerService.log({ name: LogName.PaperCancelledValidation, submissionId: submission.id, paperId: paper.id }, { user, manager });
+      return paper;
     });
   }
 
+  /** Removes a paper. The student stays registered, so that the documents that are still useful are kept for their next paper. */
   async delete(paperId: number, user: RequestUser): Promise<void> {
     const paper = await this.findOne(paperId, user);
     if(user.type !== 'admin' && user.type !== 'secretary' && paper.teacherId !== user.id) {
       throw new ForbiddenException();
     }
     await this.dataSource.transaction(async manager => {
-      if(paper.enrollment.submission) {
-        await this.loggerService.log({ name: LogName.SubmissionDeleted, userId: paper.enrollment.userId, submissionId: paper.enrollment.submission.id }, { user, manager });
-      }
-      await this.loggerService.log({ name: LogName.PaperDeleted, paperId: paper.id }, { user, manager });
-      await manager.softDelete(Submission, { enrollmentId: paper.enrollmentId });
-      if(paper.committee) {
-        await this.loggerService.log({ name: LogName.PaperUnassigned, paperId: paper.id, meta: { fromCommitteeId: paper.committee.id } }, { user, manager });
-        paper.committee = null;
-        paper.scheduledGrading = null;
-      }
-      await manager.save(paper);
-      await manager.softRemove(paper);
+      await this.unassign(paper, manager, user);
+      await this.unsubmit(paper, manager, user);
+      await manager.update(Submission, paper.submissionId, { isValid: null });
+      await this.documentsService.removePaperDocuments(paper, manager, user);
+      await manager.softDelete(Paper, paper.id);
+      await this.loggerService.log({ name: LogName.PaperDeleted, submissionId: paper.submissionId, paperId: paper.id }, { user, manager });
       // Update application (if any) to declined so the student cannot re-apply
-      await manager.update(Application, {
-        enrollmentId: paper.enrollmentId,
-        accepted: true,
-      }, {
-        accepted: false,
-      });
+      const acceptedApplications = await this.findApplicationIds(paper.enrollmentId, true, manager);
+      if(acceptedApplications.length > 0) {
+        await manager.update(Application, acceptedApplications, { accepted: false });
+      }
     });
     await this.mailService.sendPaperRemovedEmail(paper.enrollment.user, paper.teacher).catch((e) => {
       captureException(e);

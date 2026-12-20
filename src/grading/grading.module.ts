@@ -11,6 +11,7 @@ import { DocumentGenerationModule } from '../document-generation/document-genera
 import { CommonModule } from '../common/common.module';
 import { PaperAutoAssignService } from './services/paper-auto-assign.service';
 import { Submission } from './entities/submission.entity';
+import { SubmissionResult } from './entities/submission-result.entity';
 import { WrittenExamGrade } from './entities/written-exam-grade.entity';
 import { WrittenExamGradesService } from './services/written-exam-grades.service';
 import { SubmissionsService } from './services/submissions.service';
@@ -28,6 +29,7 @@ import { PapersModule } from '../papers/papers.module';
     CsvModule,
     TypeOrmModule.forFeature([
       Submission,
+      SubmissionResult,
       WrittenExamGrade,
       Committee,
       CommitteeMember,

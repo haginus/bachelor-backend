@@ -1,10 +1,11 @@
 import { Expose } from "class-transformer";
-import { Column, CreateDateColumn, DeleteDateColumn, Entity, Index, JoinColumn, JoinTable, ManyToMany, ManyToOne, OneToMany, OneToOne, PrimaryGeneratedColumn, UpdateDateColumn, VirtualColumn } from "typeorm";
+import { Column, CreateDateColumn, DeleteDateColumn, Entity, Index, JoinColumn, JoinTable, ManyToMany, ManyToOne, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn, VirtualColumn } from "typeorm";
 import { FundingForm } from "../../lib/enums/funding-form.enum";
 import { Topic } from "../../common/entities/topic.entity";
 import { Application } from "../../offers/entities/application.entity";
 import { Paper } from "../../papers/entities/paper.entity";
 import { Submission } from "../../grading/entities/submission.entity";
+import { ACTIVE_SESSION_ID_SQL } from "../../common/entities/exam-session.entity";
 import { StudyProgram } from "./study-program.entity";
 import { User } from "./user.entity";
 
@@ -77,17 +78,26 @@ export class Enrollment {
   @OneToMany(() => Application, (application) => application.enrollment)
   applications!: Application[];
 
-  @OneToOne(() => Paper, (paper) => paper.enrollment, { nullable: true })
-  paper!: Paper;
+  /** The papers from every session */
+  @OneToMany(() => Paper, (paper) => paper.enrollment)
+  papers!: Paper[];
 
-  @OneToOne(() => Submission, (submission) => submission.enrollment, { cascade: true, nullable: true })
-  submission!: Submission;
+  /** The registrations from every session */
+  @OneToMany(() => Submission, (submission) => submission.enrollment)
+  submissions!: Submission[];
+
+  /** The paper from the current session. It is not a column, {@link EnrollmentsService} sets it. */
+  paper?: Paper | null;
 
   @VirtualColumn({
     query: (alias) => `
       SELECT COUNT(paper.id)
       FROM paper
-      WHERE paper.enrollmentId = ${alias}.id AND paper.deletedAt IS NULL
+      INNER JOIN submission ON submission.id = paper.submissionId
+      WHERE
+        paper.enrollmentId = ${alias}.id
+        AND paper.deletedAt IS NULL
+        AND submission.sessionId = ${ACTIVE_SESSION_ID_SQL}
     `,
     select: false,
     transformer: {

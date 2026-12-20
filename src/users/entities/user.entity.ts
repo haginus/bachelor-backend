@@ -10,6 +10,7 @@ import { APP_LANGUAGES, DEFAULT_LANGUAGE } from "../../i18n/types";
 import type { AppLocaleId } from "../../i18n/types";
 import { Address } from "./address.embedded";
 import { PlaceOfBirth } from "./place-of-birth.embedded";
+import { ACTIVE_SESSION_ID_SQL } from "../../common/entities/exam-session.entity";
 import { Enrollment } from "./enrollment.entity";
 
 /**
@@ -208,29 +209,30 @@ export class User {
   _impersonatedBy?: number;
 }
 
-/** Subqueries that count the records of a teacher, given an expression for their ID */
+/** Subqueries that count the records of a teacher in the active session, given an expression for their ID */
 export const teacherCounterQueries = {
   offerCount: (teacherId: string) => `
     SELECT COUNT(offer.id)
     FROM offer
-    WHERE offer.teacherId = ${teacherId}
+    WHERE offer.teacherId = ${teacherId} AND offer.sessionId = ${ACTIVE_SESSION_ID_SQL}
   `,
   paperCount: (teacherId: string) => `
     SELECT COUNT(paper.id)
     FROM paper
+    INNER JOIN submission ON submission.id = paper.submissionId AND submission.sessionId = ${ACTIVE_SESSION_ID_SQL}
     WHERE paper.teacherId = ${teacherId} AND paper.deletedAt IS NULL
   `,
   submittedPaperCount: (teacherId: string) => `
     SELECT COUNT(paper.id)
     FROM paper
-    INNER JOIN submission ON submission.enrollmentId = paper.enrollmentId AND submission.deletedAt IS NULL
+    INNER JOIN submission ON submission.id = paper.submissionId AND submission.sessionId = ${ACTIVE_SESSION_ID_SQL}
     WHERE paper.teacherId = ${teacherId} AND submission.isSubmitted = 1 AND paper.deletedAt IS NULL
   `,
   plagiarismReportCount: (teacherId: string) => `
     SELECT COUNT(document.id)
     FROM document
-    INNER JOIN paper ON paper.id = document.paperId AND paper.deletedAt IS NULL
-    INNER JOIN submission ON submission.enrollmentId = paper.enrollmentId AND submission.deletedAt IS NULL
+    INNER JOIN paper ON paper.submissionId = document.submissionId AND paper.deletedAt IS NULL
+    INNER JOIN submission ON submission.id = paper.submissionId AND submission.sessionId = ${ACTIVE_SESSION_ID_SQL}
     WHERE
       paper.teacherId = ${teacherId} AND
       submission.isSubmitted = 1 AND
@@ -240,9 +242,9 @@ export const teacherCounterQueries = {
   missingPlagiarismReportCount: (teacherId: string) => `
     SELECT COUNT(paper.id)
     FROM paper
-    INNER JOIN submission ON submission.enrollmentId = paper.enrollmentId AND submission.deletedAt IS NULL
+    INNER JOIN submission ON submission.id = paper.submissionId AND submission.sessionId = ${ACTIVE_SESSION_ID_SQL}
     LEFT JOIN document ON
-      document.paperId = paper.id
+      document.submissionId = paper.submissionId
       AND document.name = 'plagiarism_report'
       AND document.deletedAt IS NULL
     WHERE

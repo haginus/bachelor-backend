@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { console } from 'inspector';
+import { SessionSettingsService } from '../common/services/session-settings.service';
 import { Committee } from '../grading/entities/committee.entity';
 import { Statistic } from '../lib/interfaces/statistic.interface';
 import { Paper } from '../papers/entities/paper.entity';
@@ -14,10 +14,9 @@ import { DataSource, IsNull, Not } from 'typeorm';
 export class StatisticsService {
 
   constructor(
-    private readonly dataSource: DataSource
-  ) {
-    this.find().then(console.log).catch(console.error);
-  }
+    private readonly dataSource: DataSource,
+    private readonly sessionSettingsService: SessionSettingsService,
+  ) {}
 
   async find() {
     const usersRepo = this.dataSource.getRepository(User);
@@ -25,6 +24,7 @@ export class StatisticsService {
     const signUpRequestsRepo = this.dataSource.getRepository(SignUpRequest);
     const papersRepo = this.dataSource.getRepository(Paper);
     const committeesRepo = this.dataSource.getRepository(Committee);
+    const sessionId = await this.sessionSettingsService.getSessionId();
 
     const [
       studentCount,
@@ -41,9 +41,9 @@ export class StatisticsService {
       usersRepo.countBy({ roles: HasRole(UserType.Teacher), disabledAt: IsNull() }),
       usersRepo.countBy({ roles: HasRole(UserType.Teacher), disabledAt: IsNull(), validated: true }),
       signUpRequestsRepo.count(),
-      papersRepo.countBy({ enrollment: { submission: { isSubmitted: true } } }),
-      papersRepo.countBy({ enrollment: { submission: { isSubmitted: true } }, committeeId: Not(IsNull()) }),
-      committeesRepo.count(),
+      papersRepo.countBy({ submission: { sessionId, isSubmitted: true } }),
+      papersRepo.countBy({ submission: { sessionId, isSubmitted: true }, committeeId: Not(IsNull()) }),
+      committeesRepo.countBy({ sessionId }),
     ]);
     return [
       { title: 'Studenți', content: studentCount, extra: `din care ${validatedStudentCount} cu cont activ`, sectionPath: 'students' },

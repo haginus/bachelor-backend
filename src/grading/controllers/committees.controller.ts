@@ -106,8 +106,9 @@ export class CommitteesController {
   async generateCommitteeFile(
     @Param('id', ParseIntPipe) id: number,
     @Param('fileName') fileName: string,
+    @CurrentUser() user: RequestUser,
   ) {
-    return this.committeesService.generateCommitteeFile(id, fileName);
+    return this.committeesService.generateCommitteeFile(id, fileName, user);
   }
 
   @Delete(':id')

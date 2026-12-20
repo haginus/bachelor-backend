@@ -7,6 +7,7 @@ import { getMissingUserDetails } from "../../users/user-details";
 import { UploadDocumentDto } from "../dto/upload-document.dto";
 import { UserType } from "../../lib/enums/user-type.enum";
 import { Paper } from "../entities/paper.entity";
+import { Submission } from "../../grading/entities/submission.entity";
 import { CommitteeMember } from "../../grading/entities/committee-member.entity";
 import { DocumentCategory } from "../../lib/enums/document-category.enum";
 import { DocumentType } from "../../lib/enums/document-type.enum";
@@ -30,7 +31,6 @@ export class DocumentsService {
   
   constructor(
     @InjectRepository(Document) private readonly documentsRepository: Repository<Document>,
-    @InjectRepository(Paper) private readonly papersRepository: Repository<Paper>,
     private readonly sessionSettingsService: SessionSettingsService,
     private readonly dataSource: DataSource,
     private readonly documentGenerationService: DocumentGenerationService,
@@ -39,7 +39,7 @@ export class DocumentsService {
 
   async findOne(id: number, user?: RequestUser): Promise<Document> {
     const document = await this.documentsRepository.findOne({
-      where: { id },
+      where: { id, submission: { sessionId: await this.sessionSettingsService.getSessionId() } },
       withDeleted: true,
     });
     if (!document) {
@@ -60,22 +60,13 @@ export class DocumentsService {
     return new StreamableFile(createReadStream(storagePath), { length: statResult.size, type: document.mimeType });
   }
 
-  async findByName(paperId: number, name: string, type?: DocumentType): Promise<Document[]> {
-    return this.documentsRepository.find({
-      where: { paperId, name, type },
-    });
+  async exists(submissionId: number, name: string, type?: DocumentType): Promise<boolean> {
+    return this.documentsRepository.existsBy({ submissionId, name, type });
   }
 
-  async exists(paperId: number, name: string, type?: DocumentType): Promise<boolean> {
-    const count = await this.documentsRepository.count({
-      where: { paperId, name, type },
-    });
-    return count > 0;
-  }
-
-  async findUploadHistory(paperId: number, name: string, user?: RequestUser): Promise<Document[]> {
+  async findUploadHistory(submissionId: number, name: string, user?: RequestUser): Promise<Document[]> {
     const documents = await this.documentsRepository.find({
-      where: { paperId, name },
+      where: { submissionId, name, submission: { sessionId: await this.sessionSettingsService.getSessionId() } },
       order: { createdAt: 'DESC' },
       relations: { uploadedBy: true },
       withDeleted: true,
@@ -86,14 +77,14 @@ export class DocumentsService {
     return documents;
   }
 
-  async upload({ name, type, paperId, file }: UploadDocumentDto, user: RequestUser) {
+  async upload({ name, type, submissionId, file }: UploadDocumentDto, user: RequestUser) {
     if(type !== DocumentType.Copy) {
       throw new BadRequestException(translate('errors.documents.onlyCopiesAllowed'));
     }
     if(!file) {
       throw new BadRequestException(translate('errors.documents.fileRequired'));
     }
-    const { requiredDocument } = await this.checkDocumentWriteAccess({ name, type, paperId }, user);
+    const { requiredDocument, paper } = await this.checkDocumentWriteAccess({ name, type, submissionId }, user);
     const mimeTypes = requiredDocument.acceptedMimeTypes.split(',');
     if(!mimeTypes.includes(file.mimetype)) {
       throw new BadRequestException(translate('errors.documents.invalidMimeType', { mimeTypes: mimeTypes.join(', ') }));
@@ -103,32 +94,34 @@ export class DocumentsService {
         name,
         type,
         mimeType: file.mimetype,
-        paperId,
+        submissionId,
         category: requiredDocument.category,
         uploadedById: user.id,
         meta: {},
       },
       file.buffer,
+      paper.id,
       user,
       user.type === UserType.Admin || user.type === UserType.Secretary,
     );
   }
 
-  async sign({ name, paperId }: SignDocumentDto, user?: RequestUser) {
-    const { requiredDocument, paper } = await this.checkDocumentWriteAccess({ name, type: 'signed', paperId }, user);
-    const generationProps = await this.documentGenerationService.getStudentDocumentGenerationProps(paperId, paper.enrollment.userId);
+  async sign({ name, submissionId }: SignDocumentDto, user?: RequestUser) {
+    const { requiredDocument, paper } = await this.checkDocumentWriteAccess({ name, type: 'signed', submissionId }, user);
+    const generationProps = await this.documentGenerationService.getStudentDocumentGenerationProps(paper.id, paper.enrollment.userId);
     const documentContent = await this.documentGenerationService.generatePaperDocument(name, generationProps);
     return this.create(
       {
         name,
         type: DocumentType.Signed,
         mimeType: 'application/pdf',
-        paperId,
+        submissionId,
         category: requiredDocument.category,
         uploadedById: user ? user.id : null,
         meta: {},
       },
       documentContent,
+      paper.id,
       user,
       user?.type === UserType.Admin || user?.type === UserType.Secretary,
     );
@@ -140,10 +133,11 @@ export class DocumentsService {
       // We don't have enough data to generate documents
       return [];
     }
-    const requiredDocuments = generationProps.paper.requiredDocuments.filter(doc => doc.types[DocumentType.Generated]);
+    const { submissionId, submission } = generationProps.paper;
+    const requiredDocuments = submission.requiredDocuments.filter(doc => doc.types[DocumentType.Generated]);
     const existingDocuments = await this.documentsRepository.find({
       where: {
-        paperId,
+        submissionId,
         name: In(requiredDocuments.map(doc => doc.name)),
         type: DocumentType.Generated,
       },
@@ -162,20 +156,20 @@ export class DocumentsService {
         }
         const documentsToRemove = await queryRunner.manager.find(Document, {
           where: {
-            paperId,
+            submissionId,
             name: requiredDocument.name,
           },
         });
         for(const document of documentsToRemove) {
           await queryRunner.manager.softRemove(document);
-          await this.loggerService.log({ name: LogName.DocumentDeleted, documentId: document.id, paperId }, { manager: queryRunner.manager });
+          await this.loggerService.log({ name: LogName.DocumentDeleted, documentId: document.id, submissionId, paperId }, { manager: queryRunner.manager });
         }
         const fileContent = await this.documentGenerationService.generatePaperDocument(requiredDocument.name, generationProps);
         const newDocument = this.documentsRepository.create({
           name: requiredDocument.name,
           category: requiredDocument.category,
           type: DocumentType.Generated,
-          paperId,
+          submissionId,
           mimeType: 'application/pdf',
           uploadedById: null,
           meta: {
@@ -183,7 +177,7 @@ export class DocumentsService {
           },
         });
         await queryRunner.manager.save(newDocument);
-        await this.loggerService.log({ name: LogName.DocumentCreated, documentId: newDocument.id, paperId }, { manager: queryRunner.manager });
+        await this.loggerService.log({ name: LogName.DocumentCreated, documentId: newDocument.id, submissionId, paperId }, { manager: queryRunner.manager });
         const storagePath = this._getStoragePath(`${newDocument.id}.pdf`);
         await writeFile(storagePath, fileContent);
         generatedDocuments.push(newDocument);
@@ -198,33 +192,56 @@ export class DocumentsService {
     }
   }
 
-  private async create(dto: CreateDocumentDto, fileContent: Buffer, user?: RequestUser, isReupload: boolean = false): Promise<Document> {
+  private async create(dto: CreateDocumentDto, fileContent: Buffer, paperId: number, user?: RequestUser, isReupload: boolean = false): Promise<Document> {
+    const { submissionId } = dto;
     const document = this.documentsRepository.create(dto);
     const fileExtension = mimeTypeExtensions[dto.mimeType];
     await this.dataSource.transaction(async manager => {
       if(isReupload) {
         const documentsToRemove = await manager.find(Document, { 
-          where: { paperId: dto.paperId, name: dto.name, type: dto.type } 
+          where: { submissionId, name: dto.name, type: dto.type } 
         });
         for(const document of documentsToRemove) {
           await manager.softRemove(document);
-          await this.loggerService.log({ name: LogName.DocumentDeleted, documentId: document.id, paperId: dto.paperId }, { user, manager });
+          await this.loggerService.log({ name: LogName.DocumentDeleted, documentId: document.id, submissionId, paperId }, { user, manager });
         }
       }
       await manager.save(document);
-      await this.loggerService.log({ name: LogName.DocumentCreated, documentId: document.id, paperId: dto.paperId }, { user, manager });
+      await this.loggerService.log({ name: LogName.DocumentCreated, documentId: document.id, submissionId, paperId }, { user, manager });
       const storagePath = this._getStoragePath(`${document.id}.${fileExtension}`);
       await writeFile(storagePath, fileContent);
     });
     return document;
   }
 
-  async updateDocumentContent(document: Document, newContent: Buffer, manager?: EntityManager): Promise<Document> {
+  /** Removes what was uploaded or generated for a paper that the student gives up. The other documents are still needed. */
+  async removePaperDocuments(paper: Paper, manager: EntityManager, user?: RequestUser): Promise<void> {
+    const { id: paperId, submissionId } = paper;
+    // The sign up form contains the title and the teacher
+    const documentNames = new Set(['sign_up_form', ...paper.submission.requiredDocuments
+      .filter(({ category }) => category === DocumentCategory.PaperFiles)
+      .map(({ name }) => name)]);
+    const documents = await manager.findBy(Document, [
+      { submissionId, category: DocumentCategory.PaperFiles },
+      { submissionId, name: In([...documentNames]) },
+    ]);
+    for(const { id } of documents) {
+      await manager.softDelete(Document, id);
+      await this.loggerService.log({ name: LogName.DocumentDeleted, documentId: id, submissionId, paperId }, { user, manager });
+    }
+    const requests = await manager.findBy(DocumentReuploadRequest, { submissionId, documentName: In([...documentNames]) });
+    for(const { id } of requests) {
+      await manager.softDelete(DocumentReuploadRequest, id);
+      await this.loggerService.log({ name: LogName.DocumentReuploadRequestDeleted, documentReuploadRequestId: id, submissionId, paperId }, { user, manager });
+    }
+  }
+
+  async updateDocumentContent(document: Document, paperId: number, newContent: Buffer, manager?: EntityManager): Promise<Document> {
     const fileExtension = mimeTypeExtensions[document.mimeType];
     const storagePath = this._getStoragePath(`${document.id}.${fileExtension}`);
     manager = manager || this.dataSource.manager;
     await writeFile(storagePath, newContent);
-    await this.loggerService.log({ name: LogName.DocumentContentUpdated, documentId: document.id, paperId: document.paperId }, { manager });
+    await this.loggerService.log({ name: LogName.DocumentContentUpdated, documentId: document.id, submissionId: document.submissionId, paperId }, { manager });
     return document;
   }
 
@@ -252,31 +269,27 @@ export class DocumentsService {
     }
   }
 
-  private async _hasReuploadRequest(paperId: number, documentName: string): Promise<boolean> {
+  private async _hasReuploadRequest(submissionId: number, documentName: string): Promise<boolean> {
     const requests = await this.dataSource.getRepository(DocumentReuploadRequest).find({
-      where: { paperId, documentName },
+      where: { submissionId, documentName },
     });
     return requests.some(request => request.isActive());
   }
 
-  private async checkDocumentReadAccess(document: { paperId: number; category: DocumentCategory; uploadedById?: number | null; }, user?: RequestUser) {
+  private async checkDocumentReadAccess(document: { submissionId: number; category: DocumentCategory; uploadedById?: number | null; }, user?: RequestUser) {
     if(!user || user.type === UserType.Admin || user.type === UserType.Secretary || document.uploadedById === user.id) {
       return;
     }
-    const getDocumentPaper = () => this.papersRepository.findOneOrFail({
-      where: { id: document.paperId },
-      select: { id: true, enrollmentId: true, teacherId: true, committeeId: true },
-    });
+    const submission = await this.findSubmission(document.submissionId);
     if(user.type === UserType.Student) {
-      const paper = await getDocumentPaper();
-      if(paper.enrollmentId !== user.enrollmentId) {
+      if(submission.enrollmentId !== user.enrollmentId) {
         throw new ForbiddenException();
       }
     } else if(user.type === UserType.Teacher) {
-      if(document.category !== DocumentCategory.PaperFiles) {
+      const { paper } = submission;
+      if(document.category !== DocumentCategory.PaperFiles || !paper) {
         throw new ForbiddenException();
       }
-      const paper = await getDocumentPaper();
       if(paper.teacherId !== user.id) {
         // As a last resort, check if the teacher is in committee
         if(!await this._userIsInCommittee(paper.committeeId, user.id)) {
@@ -286,18 +299,30 @@ export class DocumentsService {
     }
   }
 
-  private async checkDocumentWriteAccess({ name, type, paperId, isDelete = false }: { name: string; type: DocumentType; paperId: number; isDelete?: boolean }, user?: RequestUser) {
+  private async findSubmission(id: number): Promise<Submission> {
+    const submission = await this.dataSource.getRepository(Submission).findOne({
+      where: { id, sessionId: await this.sessionSettingsService.getSessionId() },
+      relations: { paper: true, enrollment: true },
+    });
+    if(!submission) {
+      throw new NotFoundException();
+    }
+    return submission;
+  }
+
+  private async checkDocumentWriteAccess({ name, type, submissionId, isDelete = false }: { name: string; type: DocumentType; submissionId: number; isDelete?: boolean }, user?: RequestUser) {
     if(type == DocumentType.Generated) {
       throw new BadRequestException(translate('errors.documents.generatedDocumentReadOnly'));
     }
-    const paper = await this.papersRepository.findOne({ where: { id: paperId }, relations: { enrollment: true } });
+    const { paper, ...submission } = await this.findSubmission(submissionId);
     if(!paper) {
       throw new NotFoundException(translate('errors.papers.notFound'));
     }
-    if(paper.isValid === false) {
+    paper.enrollment = submission.enrollment;
+    if(submission.isValid === false) {
       throw new BadRequestException(translate('errors.documents.invalidPaper'));
     }
-    const requiredDocument = paper.requiredDocuments.find(doc => doc.name === name);
+    const requiredDocument = submission.requiredDocuments.find(doc => doc.name === name);
     if(!requiredDocument) {
       throw new BadRequestException(translate('errors.documents.invalidDocument'));
     }
@@ -310,7 +335,7 @@ export class DocumentsService {
           if(user.type !== UserType.Student || paper.enrollmentId !== user.enrollmentId) {
             throw new ForbiddenException();
           }
-          if(!await this._studentCanUpload(requiredDocument.category) && !await this._hasReuploadRequest(paperId, name)) {
+          if(!await this._studentCanUpload(requiredDocument.category) && !await this._hasReuploadRequest(submissionId, name)) {
             throw new BadRequestException(translate('errors.documents.outsideModificationPeriod'));
           }
           break;
@@ -329,7 +354,7 @@ export class DocumentsService {
       }
       if(!isDelete) {
         const existingDocuments = await this.documentsRepository.find({
-          where: { paperId, name },
+          where: { submissionId, name },
         });
         if(type === DocumentType.Signed) {
           const generatedDocument = existingDocuments.find(doc => doc.type === DocumentType.Generated);
@@ -348,7 +373,7 @@ export class DocumentsService {
     }
     // If the paper is validated, the only allowed perspectives are 'teacher' (while grading hasn't started yet) and 'committee'
     if(
-      paper.isValid && 
+      submission.isValid && 
       (
         (requiredDocument.uploadBy !== DocumentUploadPerspective.Teacher && requiredDocument.uploadBy !== DocumentUploadPerspective.Committee) ||
         (requiredDocument.uploadBy === DocumentUploadPerspective.Teacher && (await this.sessionSettingsService.getSettings()).allowPaperGrading && user?.type !== UserType.Admin && user?.type !== UserType.Secretary)
@@ -361,10 +386,10 @@ export class DocumentsService {
 
   async delete(id: number, user: RequestUser): Promise<void> {
     const document = await this.findOne(id, user);
-    await this.checkDocumentWriteAccess({ ...document, isDelete: true }, user);
+    const { paper } = await this.checkDocumentWriteAccess({ ...document, isDelete: true }, user);
     await this.dataSource.transaction(async manager => {
       await manager.softRemove(document);
-      await this.loggerService.log({ name: LogName.DocumentDeleted, documentId: document.id, paperId: document.paperId }, { user, manager });
+      await this.loggerService.log({ name: LogName.DocumentDeleted, documentId: document.id, submissionId: document.submissionId, paperId: paper.id }, { user, manager });
     });
   }
 

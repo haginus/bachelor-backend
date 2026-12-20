@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { DataSource, EntityManager, Repository } from "typeorm";
+import { DataSource, EntityManager, In, Repository } from "typeorm";
 import { Enrollment } from "../entities/enrollment.entity";
 import { User } from "../entities/user.entity";
 import { EnrollmentDto } from "../dto/enrollment.dto";
@@ -10,6 +10,8 @@ import { Submission } from "../../grading/entities/submission.entity";
 import { StudyProgramsService } from "./study-programs.service";
 import { DocumentsService } from "../../papers/services/documents.service";
 import { RequiredDocumentsService } from "../../papers/services/required-documents.service";
+import { SessionSettingsService } from "../../common/services/session-settings.service";
+import { Paper } from "../../papers/entities/paper.entity";
 import { LoggerService } from "../../common/services/logger.service";
 import { LogName } from "../../lib/enums/log-name.enum";
 import { UserType } from "../../lib/enums/user-type.enum";
@@ -26,6 +28,7 @@ export class EnrollmentsService {
     private readonly documentsService: DocumentsService,
     private readonly requiredDocumentsService: RequiredDocumentsService,
     private readonly loggerService: LoggerService,
+    private readonly sessionSettingsService: SessionSettingsService,
   ) {}
 
   async findOne(id: number): Promise<Enrollment> {
@@ -34,13 +37,29 @@ export class EnrollmentsService {
       relations: {
         user: true,
         studyProgram: { domain: true },
-        paper: true,
       },
     });
     if(!enrollment) {
       throw new NotFoundException();
     }
+    await this.loadPapers([enrollment]);
     return enrollment;
+  }
+
+  /** Sets the paper that each enrollment has in the current session. */
+  async loadPapers(enrollments: Enrollment[]): Promise<void> {
+    if(enrollments.length === 0) return;
+    const papers = await this.dataSource.getRepository(Paper).find({
+      where: {
+        enrollmentId: In(enrollments.map(({ id }) => id)),
+        submission: { sessionId: await this.sessionSettingsService.getSessionId() },
+      },
+      relations: { submission: true },
+    });
+    const papersByEnrollment = new Map(papers.map(paper => [paper.enrollmentId, paper]));
+    for(const enrollment of enrollments) {
+      enrollment.paper = papersByEnrollment.get(enrollment.id) ?? null;
+    }
   }
 
   /** A user can have a single active enrollment in each study program. */
@@ -120,11 +139,9 @@ export class EnrollmentsService {
     }
     // Remove first: a student can have a single active enrollment in a study program
     for(const enrollment of user.enrollments.filter(({ id }) => !dtos.some(dto => dto.id === id))) {
-      if(enrollment.paper) {
-        throw new BadRequestException(translate('errors.enrollments.hasPaper'));
+      if(!await this.remove(enrollment, manager, requestUser)) {
+        throw new BadRequestException(translate('errors.enrollments.hasHistory'));
       }
-      await this.archive(enrollment.id, manager);
-      await this.loggerService.log({ name: LogName.UserUpdated, userId: user.id, meta: { enrollmentId: enrollment.id, removed: true } }, { user: requestUser, manager });
       hasChanges = true;
     }
     for(const { id, ...dto } of dtos) {
@@ -142,6 +159,26 @@ export class EnrollmentsService {
     return hasChanges;
   }
 
+  /** Removes the enrollments of a user that is deleted. Those with papers in closed sessions are kept. */
+  async removeAll(user: User, manager: EntityManager, requestUser?: RequestUser): Promise<void> {
+    for(const enrollment of user.enrollments) {
+      await this.remove(enrollment, manager, requestUser);
+    }
+  }
+
+  /** Returns false if the enrollment is needed by a paper from a closed session. */
+  private async remove(enrollment: Enrollment, manager: EntityManager, requestUser?: RequestUser): Promise<boolean> {
+    if(enrollment.paper) {
+      throw new BadRequestException(translate('errors.enrollments.hasPaper'));
+    }
+    if(await manager.existsBy(Paper, { enrollmentId: enrollment.id })) {
+      return false;
+    }
+    await this.archive(enrollment.id, manager);
+    await this.loggerService.log({ name: LogName.UserUpdated, userId: enrollment.userId, meta: { enrollmentId: enrollment.id, removed: true } }, { user: requestUser, manager });
+    return true;
+  }
+
   /** Hides an enrollment, along with what depends on it. Its paper has to be removed first. */
   async archive(id: number, manager: EntityManager): Promise<void> {
     await manager.delete(Application, { enrollmentId: id });
@@ -151,14 +188,14 @@ export class EnrollmentsService {
 
   /** Once a paper is validated, the data printed in its documents cannot change anymore. */
   isLocked(enrollment: Enrollment): boolean {
-    return !enrollment.graduatedAt && !!enrollment.paper && enrollment.paper.isValid !== null;
+    return !enrollment.graduatedAt && !!enrollment.paper && enrollment.paper.submission.isValid !== null;
   }
 
   /** Generates again the documents that are outdated. Returns whether there were any. */
   async refreshDocuments(enrollments: Enrollment[]): Promise<boolean> {
     let documentsGenerated = false;
     for(const { paper } of enrollments) {
-      if(!paper || paper.isValid !== null) continue;
+      if(!paper || paper.submission.isValid !== null) continue;
       await this.requiredDocumentsService.updateRequiredDocumentsForPaper(paper.id);
       const documents = await this.documentsService.generatePaperDocuments(paper.id);
       documentsGenerated ||= documents.length > 0;

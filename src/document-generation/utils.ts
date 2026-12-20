@@ -8,6 +8,8 @@ import { StudyProgram } from "../users/entities/study-program.entity";
 import { Enrollment } from "../users/entities/enrollment.entity";
 import { User } from "../users/entities/user.entity";
 import { PaperType } from "../lib/enums/paper-type.enum";
+import { getExamResult } from "../grading/exam-result";
+import { truncateNumber } from "../lib/utils";
 
 export function flattenStyles(style: React.ComponentProps<typeof View | typeof Text>['style']) {
   if(Array.isArray(style)) {
@@ -44,33 +46,19 @@ export function getCountryName(code: string | null | undefined) {
   return /^[A-Z]{2}$/i.test(code) ? countryNames.of(code.toUpperCase()) ?? code : code;
 }
 
-export function truncateNumber(number: number, decimalPlaces: number) {
-  const factor = Math.pow(10, decimalPlaces);
-  return Math.floor(number * factor) / factor;
-}
-
 export function getWrittenExamGrade(submission: Submission) {
   const grade = submission?.writtenExamGrade?.finalGrade;
   return !!grade ? grade : null;
 }
 
+/** Average of the final examination. Null if the student was absent from any part. */
 export function getSubmissionGrade(paper: Paper) {
-  const hasWrittenExam = paper.enrollment.studyProgram.domain.hasWrittenExam;
-  const grades = hasWrittenExam ? [getWrittenExamGrade(paper.enrollment.submission), paper.gradeAverage] : [paper.gradeAverage];
-  if(grades.some(grade => !grade)) {
-    return null;
-  }
-  return truncateNumber((grades as number[]).reduce((a, b) => a + b, 0) / grades.length, 2);
+  return getExamResult(paper).average;
 }
 
 /** Whether the final examination was passed */
 export function hasPassed(paper: Paper) {
-  const paperGrade = paper.gradeAverage || 0;
-  if(!paper.enrollment.studyProgram.domain.hasWrittenExam) {
-    return paperGrade >= 6;
-  }
-  const writtenExamGrade = paper.enrollment.submission?.writtenExamGrade?.finalGrade || 0;
-  return writtenExamGrade >= 5 && paperGrade >= 5 && (writtenExamGrade + paperGrade) / 2 >= 6;
+  return getExamResult(paper).isPromoted;
 }
 
 export function gradeAverageString(committee: Committee, grade: number | null | undefined) {

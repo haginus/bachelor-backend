@@ -32,11 +32,11 @@ export class DocumentsController {
 
   @Get('history')
   async getUploadHistory(
-    @Query('paperId', ParseIntPipe) paperId: number,
+    @Query('submissionId', ParseIntPipe) submissionId: number,
     @Query('name') name: string,
     @CurrentUser() user: RequestUser,
   ) {
-    return this.documentsService.findUploadHistory(paperId, name, user);
+    return this.documentsService.findUploadHistory(submissionId, name, user);
   }
 
   @Get(':id')

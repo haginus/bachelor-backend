@@ -1,6 +1,6 @@
 import React from "react";
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
-import { SessionSettings } from "../../common/entities/session-settings.entity";
+import { ExamSession } from "../../common/entities/exam-session.entity";
 import { Submission } from "../../grading/entities/submission.entity";
 import { globalStyles } from "../global-styles";
 import { DOMAIN_TYPES, FACULTY_DEAN_NAME, FACULTY_WRITTEN_EXAM_SECRETARY_NAME } from "../constants";
@@ -11,7 +11,7 @@ import { PeopleSignatureFooter } from "../components/people-signature-footer";
 interface WrittenExamCatalogProps {
   isAfterDisputes?: boolean;
   submissionPromotionGroups: Submission[][][];
-  sessionSettings: SessionSettings;
+  sessionSettings: ExamSession;
 }
 
 const styles = StyleSheet.create({

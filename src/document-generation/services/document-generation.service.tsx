@@ -30,8 +30,8 @@ import { FinalCatalog as FinalCatalogPdf } from "../templates/final-catalog";
 import { Observable, Subscriber } from "rxjs";
 import { FileGenerationStatus } from "../../lib/interfaces/file-generation-status.interface";
 import { tmpdir } from "os";
-import { SessionSettings } from "../../common/entities/session-settings.entity";
-import { Enrollment } from "../../users/entities/enrollment.entity";
+import { finished } from "stream/promises";
+import { ExamSession } from "../../common/entities/exam-session.entity";
 import { instanceToPlain } from "class-transformer";
 import { render } from "@react-email/render";
 import { StudentList } from "../templates-html/student-list";
@@ -87,6 +87,7 @@ export class DocumentGenerationService {
       where: { id: paperId },
       relations: {
         teacher: { profile: false },
+        submission: true,
         enrollment: {
           user: { profile: false },
           studyProgram: {
@@ -158,7 +159,10 @@ export class DocumentGenerationService {
         },
         activityDays: true,
       },
-      where: committeeIds ? { id: In(committeeIds) } : undefined,
+      where: {
+        sessionId: await this.sessionSettingsService.getSessionId(),
+        ...(committeeIds ? { id: In(committeeIds) } : {}),
+      },
     });
     sortArray(committees, [
       (committee) => this.domainTypePriority(committee.domains[0].type),
@@ -272,6 +276,7 @@ export class DocumentGenerationService {
         writtenExamGrade: true,
       },
       where: {
+        sessionId: await this.sessionSettingsService.getSessionId(),
         isSubmitted: true,
         enrollment: {
           studyProgram: {
@@ -329,17 +334,16 @@ export class DocumentGenerationService {
             domain: true,
             secretary: true,
           },
-          submission: {
-            writtenExamGrade: true,
-          },
-        }
+        },
+        submission: {
+          writtenExamGrade: true,
+        },
       },
       where: {
-        isValid: true,
-        enrollment: {
-          submission: {
-            isSubmitted: true,
-          }
+        submission: {
+          sessionId: await this.sessionSettingsService.getSessionId(),
+          isSubmitted: true,
+          isValid: true,
         }
       }
     });
@@ -418,7 +422,7 @@ export class DocumentGenerationService {
         ...(
           domain.hasWrittenExam 
             ? [
-              getWrittenExamGrade(paper.enrollment.submission)?.toFixed(2) || 'ABSENT',
+              getWrittenExamGrade(paper.submission)?.toFixed(2) || 'ABSENT',
               paper.gradeAverage?.toFixed(2) || 'ABSENT'
             ]
             : [paper.gradeAverage?.toFixed(2) || 'ABSENT', '-']
@@ -440,7 +444,7 @@ export class DocumentGenerationService {
     return Buffer.from(arrayBuffer);
   }
 
-  async _generateCommitteeCompositionsPdf(committees: Committee[], sessionSettings: SessionSettings): Promise<Buffer> {
+  async _generateCommitteeCompositionsPdf(committees: Committee[], sessionSettings: ExamSession): Promise<Buffer> {
     const committeeGroups = stableGroupBy(
       committees,
       (committee) => committee.domains.map((domain) => domain.id).sort().toString()
@@ -589,24 +593,22 @@ export class DocumentGenerationService {
   }
 
   async generatePapersXlsx({ onlySubmitted = false, teacherId, fullStudent = false }: { onlySubmitted?: boolean; teacherId?: number; fullStudent?: boolean; }): Promise<Buffer> {
-    const where: FindOptionsWhere<Paper> = {};
+    const where: FindOptionsWhere<Paper> = {
+      submission: {
+        sessionId: await this.sessionSettingsService.getSessionId(),
+        ...(onlySubmitted ? { isSubmitted: true } : {}),
+      },
+    };
     if(teacherId) {
-      where.teacher = { id: teacherId };
-    }
-    if(onlySubmitted) {
-      where.enrollment = {
-        submission: {
-          isSubmitted: true,
-        }
-      };
+      where.teacherId = teacherId;
     }
     const papers = await this.dataSource.manager.getRepository(Paper).find({
       relations: {
         enrollment: {
           user: { profile: false },
           studyProgram: { domain: true },
-          submission: true,
         },
+        submission: true,
         teacher: { profile: false },
         committee: true,
       },
@@ -658,9 +660,9 @@ export class DocumentGenerationService {
         fullStudent && enrollment.enrollmentNumber,
         fullStudent && (user.cnp || ''),
         enrollment.promotionYear,
-        paper.isValid === null ? 'N/A' : (paper.isValid ? 'Validată' : 'Invalidată'),
+        paper.submission.isValid === null ? 'N/A' : (paper.submission.isValid ? 'Validată' : 'Invalidată'),
         fullStudent && (enrollment.generalAverage?.toFixed(2) || 'N/A'),
-        paper.enrollment.submission?.isSubmitted ? 'Da' : 'Nu',
+        paper.submission.isSubmitted ? 'Da' : 'Nu',
       ]);
     });
     const workbook = new ExcelJS.Workbook();
@@ -700,14 +702,15 @@ export class DocumentGenerationService {
     const qb = this.dataSource.manager.getRepository(Paper).createQueryBuilder('paper')
       .whereInIds(paperIds)
       .leftJoinAndSelect('paper.enrollment', 'enrollment')
-      .leftJoinAndSelect('enrollment.user', 'user');
+      .leftJoinAndSelect('enrollment.user', 'user')
+      .leftJoinAndSelect('paper.submission', 'submission');
     if(documentNames && documentNames.length > 0) {
-      qb.leftJoinAndSelect('paper.documents', 'document', 'document.name IN (:...documentNames)', { documentNames });
+      qb.leftJoinAndSelect('submission.documents', 'document', 'document.name IN (:...documentNames)', { documentNames });
     } else {
-      qb.leftJoinAndSelect('paper.documents', 'document');
+      qb.leftJoinAndSelect('submission.documents', 'document');
     }
     const papers = await qb.getMany();
-    if(papers.flatMap(paper => paper.documents).length == 0) {
+    if(papers.flatMap(paper => paper.submission.documents).length == 0) {
       throw new BadRequestException(translate('errors.documents.noneForSelectedPapers'));
     }
     const archive = archiver('zip', this.archiverOptions);
@@ -735,8 +738,8 @@ export class DocumentGenerationService {
       }
     }
     papers.forEach(paper => {
-      const requiredDocumentsIndex = indexArray(paper.requiredDocuments, doc => doc.name);
-      const lastDocuments = paper.documents.reduce((acc, doc) => {
+      const requiredDocumentsIndex = indexArray(paper.submission.requiredDocuments, doc => doc.name);
+      const lastDocuments = paper.submission.documents.reduce((acc, doc) => {
         acc[doc.name] = !acc[doc.name] || acc[doc.name].id < doc.id ? doc : acc[doc.name];
         return acc;
       }, {} as Record<string, Document>);
@@ -755,7 +758,8 @@ export class DocumentGenerationService {
     });
   }
 
-  generateFinalReportArchive(): Observable<FileGenerationStatus> {
+  /** The documents uploaded by students can be left out, since they are stored anyway. */
+  generateFinalReportArchive({ destination, includeDocuments = true }: FinalReportOptions = {}): Observable<FileGenerationStatus> {
     const progressSections = [
       { name: 'logs', weight: 0.05 },
       { name: 'catalogs', weight: 0.05 },
@@ -772,12 +776,13 @@ export class DocumentGenerationService {
         archive.append(buffer, opts);
         progressTracker.bumpProgress(sectionName, deltaProgress);
       }
-      const destination = safePath(tmpdir(), `/bachelor-backend/final-report-${Date.now()}.zip`);
-      const output = createWriteStream(destination);
+      const filePath = destination ?? safePath(tmpdir(), `/bachelor-backend/final-report-${Date.now()}.zip`);
+      const output = createWriteStream(filePath);
 
       archive.pipe(output);
 
-      const logs = await this.dataSource.getRepository(Log).find();
+      const sessionId = await this.sessionSettingsService.getSessionId();
+      const logs = await this.dataSource.getRepository(Log).findBy({ sessionId });
       archive.append(JSON.stringify(logs, (k, v) => (v === null ? undefined : v), 2), { name: 'Loguri.json' });
       progressTracker.setProgress('logs', 1);
 
@@ -804,39 +809,40 @@ export class DocumentGenerationService {
         await appendAndBump(() => this._generateCommitteeFinalCatalogPdf(finalCatalogProps), { name: `Catalog final.pdf`, prefix }, 'committee_files_per_committee', 0.25 / committeeCount);
       }
 
-      const enrollments = await this.dataSource.manager.getRepository(Enrollment).find({
+      const papers = await this.dataSource.manager.getRepository(Paper).find({
         relations: {
-          user: { profile: false },
-          studyProgram: { domain: true },
-          paper: {
-            teacher: { profile: false },
-            documents: true,
-            committee: true,
-            grades: {
-              committeeMember: {
-                teacher: { profile: false },
-              }
+          enrollment: {
+            user: { profile: false },
+            studyProgram: { domain: true },
+          },
+          submission: { documents: true, writtenExamGrade: true, result: true },
+          teacher: { profile: false },
+          committee: true,
+          grades: {
+            committeeMember: {
+              teacher: { profile: false },
             }
           }
         },
         where: {
-          paper: { committeeId: Not(IsNull()) },
+          committeeId: Not(IsNull()),
+          submission: { sessionId },
         }
       });
-      sortArray(enrollments, [
-        enrollment => enrollment.studyProgram.domain.name,
-        enrollment => enrollment.studyProgram.name,
-        enrollment => enrollment.groupName,
-        enrollment => enrollment.user.lastName,
-        enrollment => enrollment.user.parentInitial || '',
-        enrollment => enrollment.user.firstName,
+      sortArray(papers, [
+        ({ enrollment }) => enrollment.studyProgram.domain.name,
+        ({ enrollment }) => enrollment.studyProgram.name,
+        ({ enrollment }) => enrollment.groupName,
+        ({ enrollment }) => enrollment.user.lastName,
+        ({ enrollment }) => enrollment.user.parentInitial || '',
+        ({ enrollment }) => enrollment.user.firstName,
       ]);
-      const enrollmentsByDomain = stableGroupBy(enrollments, enrollment => enrollment.studyProgram.domain.id);
+      const papersByDomain = stableGroupBy(papers, paper => paper.enrollment.studyProgram.domain.id);
       progressTracker.setProgress('student_list', 0.5);
-      const domainCount = enrollmentsByDomain.length;
-      for(const enrollments of enrollmentsByDomain) {
-        const domain = enrollments[0].studyProgram.domain;
-        const studentList = await render(<StudentList domain={domain} enrollments={enrollments} />);
+      const domainCount = papersByDomain.length;
+      for(const papers of papersByDomain) {
+        const domain = papers[0].enrollment.studyProgram.domain;
+        const studentList = await render(<StudentList domain={domain} papers={papers} />);
         const directoryName = `Studenți/${domain.name}_${DOMAIN_TYPES[domain.type]}`;
         archive.append(studentList, { name: `Listă studenți.html`, prefix: directoryName });
         progressTracker.bumpProgress('student_list', 0.5 / domainCount);
@@ -844,22 +850,26 @@ export class DocumentGenerationService {
       progressTracker.setProgress('student_list', 1);
       
       // Student documents
-      const studentCount = enrollments.length;
+      const studentCount = papers.length;
       for(let i = 0; i < studentCount; i++) {
-        const enrollment = enrollments[i];
-        const requiredDocumentsIndex = indexArray(enrollment.paper.requiredDocuments, doc => doc.name);
+        const { enrollment, submission, ...paper } = papers[i];
+        const requiredDocumentsIndex = indexArray(submission.requiredDocuments, doc => doc.name);
         const domain = enrollment.studyProgram.domain;
         const directoryName = `Studenți/${domain.name}_${DOMAIN_TYPES[domain.type]}/${getStudentDirectoryName(enrollment)}`;
 
-        const jsonContent = JSON.stringify(instanceToPlain(enrollment, { groups: ['full'] }), null, 2);
+        const { gradeAverage } = papers[i];
+        const data = instanceToPlain({ ...enrollment, submission, paper: { ...paper, gradeAverage } }, {
+          groups: ['full', 'writtenExamGradesPublic', 'writtenExamDisputedGradesPublic'],
+        });
+        const jsonContent = JSON.stringify(data, null, 2);
         archive.append(jsonContent, { prefix: directoryName, name: `Date.json` });
 
-        const lastDocuments = enrollment.paper.documents.reduce((acc, doc) => {
-        acc[doc.name] = !acc[doc.name] || acc[doc.name].id < doc.id ? doc : acc[doc.name];
+        const lastDocuments = submission.documents.reduce((acc, doc) => {
+          acc[doc.name] = !acc[doc.name] || acc[doc.name].id < doc.id ? doc : acc[doc.name];
           return acc;
         }, {} as Record<string, Document>);
 
-        Object.values(lastDocuments).forEach(document => {
+        Object.values(includeDocuments ? lastDocuments : {}).forEach(document => {
           const requiredDoc = requiredDocumentsIndex[document.name];
           const extension = mimeTypeExtensions[document.mimeType];
           const buffer = createReadStream(getDocumentStoragePath(`${document.id}.${extension}`));
@@ -873,8 +883,10 @@ export class DocumentGenerationService {
         progressTracker.setProgress('archive', progress.entries.processed / progress.entries.total);
       });
 
+      const isWritten = finished(output);
       await archive.finalize();
-      return destination;
+      await isWritten;
+      return filePath;
     });
   }
 
@@ -898,6 +910,12 @@ export class DocumentGenerationService {
     });
   }
   
+}
+
+interface FinalReportOptions {
+  /** Where to save the archive. Defaults to a temporary file. */
+  destination?: string;
+  includeDocuments?: boolean;
 }
 
 interface ProgressSection<N = string> {
@@ -954,22 +972,22 @@ class ProgressTracker<N extends string = string> {
 interface CommitteeCatalogGenerationProps {
   committee: Committee;
   paperGroups: Paper[][];
-  sessionSettings: SessionSettings;
+  sessionSettings: ExamSession;
 }
 
 interface CommitteeFinalCatalogGenerationProps {
   committee: Committee;
   paperPromotionGroups: Paper[][][];
-  sessionSettings: SessionSettings;
+  sessionSettings: ExamSession;
 }
 
 interface WrittenExamCatalogGenerationProps {
   isAfterDisputes: boolean;
   submissionPromotionGroups: Submission[][][];
-  sessionSettings: SessionSettings;
+  sessionSettings: ExamSession;
 }
 
 interface CommitteeStudentAssignationGenerationProps {
   committees: Committee[];
-  sessionSettings: SessionSettings;
+  sessionSettings: ExamSession;
 }

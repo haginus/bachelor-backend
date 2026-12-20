@@ -29,6 +29,7 @@ export default {
       jobNotFound: 'Import job with ID {jobId} not found.',
     },
     sessionSettings: {
+      alreadyClosed: 'The session has already been closed.',
       applicationEndBeforeStart:
         'The application end date cannot be earlier than the start date.',
       documentStartBeforeApplicationStart:
@@ -217,6 +218,8 @@ export default {
         'The student is already enrolled in this study programme.',
       hasPaper:
         'The enrolment cannot be deleted because the student has a thesis. Remove the thesis from its supervisor first.',
+      hasHistory:
+        'The enrolment cannot be deleted because the student has a thesis in a previous session.',
       studyProgramRequired: 'A study programme is required.',
       validatedPaperReadOnly:
         'The student cannot be modified after their thesis has been validated.',

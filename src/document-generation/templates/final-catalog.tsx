@@ -5,7 +5,7 @@ import { globalStyles } from "../global-styles";
 import { DOMAIN_TYPES, FACULTY_DEAN_NAME, FACULTY_SECRETARY_CHIEF_NAME, PAPER_TYPES } from "../constants";
 import { flattenStyles, getCatalogName, getStudyProgramName, getSubmissionGrade, getWrittenExamGrade } from "../utils";
 import { Paper } from "../../papers/entities/paper.entity";
-import { SessionSettings } from "../../common/entities/session-settings.entity";
+import { ExamSession } from "../../common/entities/exam-session.entity";
 import { PeopleSignatureFooter } from "../components/people-signature-footer";
 
 const styles = StyleSheet.create({
@@ -27,7 +27,7 @@ function Cell({ style, ...props }: React.ComponentProps<typeof _Cell>) {
 interface FinalCatalogProps {
   mode: 'final' | 'centralizing';
   paperPromotionGroups: Paper[][][];
-  sessionSettings: SessionSettings;
+  sessionSettings: ExamSession;
 }
 
 export function FinalCatalog({ mode, paperPromotionGroups, sessionSettings }: FinalCatalogProps) {
@@ -130,7 +130,7 @@ export function FinalCatalog({ mode, paperPromotionGroups, sessionSettings }: Fi
                     <Cell value={paper.enrollment.enrollmentYear.toString()} width={matriculationYearColumnWidth} />
                     {referenceDomain.hasWrittenExam && (
                       <>
-                        <Cell value={getWrittenExamGrade(paper.enrollment.submission)?.toFixed(2) || 'ABSENT'} width={examPart1ColumnWidth} />
+                        <Cell value={getWrittenExamGrade(paper.submission)?.toFixed(2) || 'ABSENT'} width={examPart1ColumnWidth} />
                         <Cell value={paper.gradeAverage?.toFixed(2) || 'ABSENT'} width={examPart2ColumnWidth} />
                       </>
                     )}
