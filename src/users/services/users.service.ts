@@ -48,7 +48,7 @@ export class UsersService {
     },
   };
 
-  /** Lists users, without the disabled ones. Their enrollments are included, except for graduated ones. */
+  /** Lists users, without the disabled ones, along with their enrollments. Graduates are only included if asked. */
   async findAll(query: UserQueryDto): Promise<Paginated<User>> {
     const filters = this.getFilteredQueryBuilder(query, false);
     const { count } = (await filters.clone().select('COUNT(DISTINCT user.id)', 'count').getRawOne<{ count: string }>())!;
@@ -72,23 +72,27 @@ export class UsersService {
     if(query.detailed) {
       qb.addSelect(TEACHER_COUNTERS.map(counter => `user.${counter}`));
     }
-    const usersById = indexArray(await qb.getMany(), user => user.id);
+    const users = await qb.getMany();
+    await this.enrollmentsService.loadResults(users.flatMap(user => user.enrollments));
+    const usersById = indexArray(users, user => user.id);
     return { rows: page.map(({ id }) => usersById[id]), count: Number(count) };
   }
 
   private getFilteredQueryBuilder(query: UserQueryDto, selectEnrollments: boolean): SelectQueryBuilder<User> {
     const qb = this.usersRepository.createQueryBuilder('user');
 
-    const enrollmentConditions = ['enrollment.graduatedAt IS NULL'];
+    const enrollmentConditions: string[] = [];
     if(query.studyProgramId) enrollmentConditions.push('enrollment.studyProgramId = :studyProgramId');
     if(query.groupName) enrollmentConditions.push('enrollment.groupName = :groupName');
     if(query.promotionYear) enrollmentConditions.push('enrollment.promotionYear = :promotionYear');
     if(query.domainId) {
       enrollmentConditions.push('enrollment.studyProgramId IN (SELECT id FROM study_programs WHERE domainId = :domainId)');
     }
-    // Students are listed for their active enrollments, so graduates are left out
-    const requiresEnrollment = query.role === UserType.Student || enrollmentConditions.length > 1;
-    const joinCondition = enrollmentConditions.join(' AND ');
+    const requiresEnrollment = query.role === UserType.Student || enrollmentConditions.length > 0;
+    if(!query.includeGraduates) {
+      enrollmentConditions.push('enrollment.graduatedAt IS NULL');
+    }
+    const joinCondition = enrollmentConditions.join(' AND ') || undefined;
     if(requiresEnrollment) {
       qb.innerJoin('user.enrollments', 'enrollment', joinCondition);
     } else {

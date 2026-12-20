@@ -105,7 +105,7 @@ export class UsersController {
     if(!await this.sessionSettingsService.canApply()) {
       throw new ForbiddenException(translate('errors.users.searchOutsideAllocationPeriod'));
     }
-    return instanceToPlain(await this.usersService.findAll({ ...query, detailed: false, onlyMissingPlagiarismReports: false }));
+    return instanceToPlain(await this.usersService.findAll({ ...query, detailed: false, includeGraduates: false, onlyMissingPlagiarismReports: false }));
   }
 
   private checkRoleAccess(role: UserType | undefined, user: RequestUser) {

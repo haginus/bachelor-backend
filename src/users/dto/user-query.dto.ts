@@ -65,6 +65,11 @@ export class UserQueryDto extends PaginatedQueryDto {
   @IsYear()
   promotionYear?: number;
 
+  /** Include the enrollments from which the students graduated */
+  @IsOptional()
+  @Bool()
+  includeGraduates: boolean = false;
+
   // For teachers
 
   /** Include the teacher counters */

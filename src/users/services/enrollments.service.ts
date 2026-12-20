@@ -58,13 +58,22 @@ export class EnrollmentsService {
       relations: { submission: true },
     });
     const papersByEnrollment = new Map(papers.map(paper => [paper.enrollmentId, paper]));
+    for(const enrollment of enrollments) {
+      enrollment.paper = papersByEnrollment.get(enrollment.id) ?? null;
+    }
+    await this.loadResults(enrollments);
+  }
+
+  /** Sets whether each enrollment has results from closed sessions. */
+  async loadResults(enrollments: Enrollment[]): Promise<void> {
+    if(enrollments.length === 0) return;
+    const enrollmentId = In(enrollments.map(({ id }) => id));
     const submissionsWithResults = await this.dataSource.getRepository(Submission).find({
       select: { id: true, enrollmentId: true },
       where: { enrollmentId, result: { submissionId: Not(IsNull()) } },
     });
     const enrollmentsWithResults = new Set(submissionsWithResults.map(submission => submission.enrollmentId));
     for(const enrollment of enrollments) {
-      enrollment.paper = papersByEnrollment.get(enrollment.id) ?? null;
       enrollment.hasResults = enrollmentsWithResults.has(enrollment.id);
     }
   }
