@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { AsyncLocalStorage } from "async_hooks";
 import { EntityManager, IsNull, Repository } from "typeorm";
@@ -30,6 +30,19 @@ export class SessionSettingsService {
   /** ID of the current session. Whatever belongs to a session has to be searched only in this one. */
   async getSessionId(): Promise<number> {
     return (await this.getSettings()).id;
+  }
+
+  /** Lists every session, starting with the active one. */
+  async findAll(): Promise<ExamSession[]> {
+    return this.sessionSettingsRepository.find({ order: { id: 'DESC' } });
+  }
+
+  async findOne(id: number): Promise<ExamSession> {
+    const session = Number.isInteger(id) ? await this.sessionSettingsRepository.findOneBy({ id }) : null;
+    if(!session) {
+      throw new NotFoundException(translate('errors.sessionSettings.notFound'));
+    }
+    return session;
   }
 
   /** Runs a function that reads the data of another session, such as a closed one. */

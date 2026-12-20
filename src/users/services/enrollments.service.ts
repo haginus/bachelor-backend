@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { DataSource, EntityManager, In, Repository } from "typeorm";
+import { DataSource, EntityManager, In, IsNull, Not, Repository } from "typeorm";
 import { Enrollment } from "../entities/enrollment.entity";
 import { User } from "../entities/user.entity";
 import { EnrollmentDto } from "../dto/enrollment.dto";
@@ -42,23 +42,30 @@ export class EnrollmentsService {
     if(!enrollment) {
       throw new NotFoundException();
     }
-    await this.loadPapers([enrollment]);
+    await this.loadSessionDetails([enrollment]);
     return enrollment;
   }
 
-  /** Sets the paper that each enrollment has in the current session. */
-  async loadPapers(enrollments: Enrollment[]): Promise<void> {
+  /** Sets the paper that each enrollment has in the current session, and whether it has results from closed ones. */
+  async loadSessionDetails(enrollments: Enrollment[]): Promise<void> {
     if(enrollments.length === 0) return;
+    const enrollmentId = In(enrollments.map(({ id }) => id));
     const papers = await this.dataSource.getRepository(Paper).find({
       where: {
-        enrollmentId: In(enrollments.map(({ id }) => id)),
+        enrollmentId,
         submission: { sessionId: await this.sessionSettingsService.getSessionId() },
       },
       relations: { submission: true },
     });
     const papersByEnrollment = new Map(papers.map(paper => [paper.enrollmentId, paper]));
+    const submissionsWithResults = await this.dataSource.getRepository(Submission).find({
+      select: { id: true, enrollmentId: true },
+      where: { enrollmentId, result: { submissionId: Not(IsNull()) } },
+    });
+    const enrollmentsWithResults = new Set(submissionsWithResults.map(submission => submission.enrollmentId));
     for(const enrollment of enrollments) {
       enrollment.paper = papersByEnrollment.get(enrollment.id) ?? null;
+      enrollment.hasResults = enrollmentsWithResults.has(enrollment.id);
     }
   }
 

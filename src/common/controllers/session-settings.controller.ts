@@ -5,8 +5,10 @@ import { UserTypes } from "../../auth/decorators/user-types.decorator";
 import { UserType } from "../../lib/enums/user-type.enum";
 import { SessionSettingsDto } from "../dto/session-settings.dto";
 import { Sudo } from "../../auth/decorators/sudo.decorator";
+import { SessionIndependent } from "../../sessions/decorators/session-independent.decorator";
 
 @Controller("session")
+@SessionIndependent()
 export class SessionSettingsController {
   constructor(
     private readonly sessionSettingsService: SessionSettingsService,

@@ -37,6 +37,12 @@ session, and papers and documents refer to a submission.
 a session has to be searched only in that one, including when searching by ID, so that the data
 of closed sessions cannot be changed by mistake.
 
+Administrators and secretaries can look at a closed session by sending its ID in the
+`X-Exam-Session` header. `SessionSelectionGuard` refuses any request that could change something,
+unless the handler has `@AllowInClosedSession()`. Handlers that have `@SessionIndependent()`, such
+as signing in, ignore the header. Students only see their own results, and graduates can still
+sign in for that.
+
 A submission is a student's registration for a session. It holds their documents and whether
 they were accepted. It is kept if the student changes their paper, so they do not have to upload
 the same documents again.
@@ -46,7 +52,7 @@ Starting a new session closes the active one without deleting anything:
 - the grades and the result of each student that took part are saved in `submission_result`;
 - students that passed are marked as graduates, the others take a copy of their paper to the new session;
 - the final report is saved in `storage/session-reports`, without the uploaded documents, which stay
-  in `storage/documents`. It is generated in the background.
+  in `storage/documents`. It is generated in the background and, if that fails, again when the app starts.
 
 The `ExamSessions1797770000000` migration turns the existing settings into the first session. It
 cannot be reverted, so back up the database first.

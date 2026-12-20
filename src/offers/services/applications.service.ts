@@ -101,6 +101,9 @@ export class ApplicationsService {
       throw new BadRequestException(translate('errors.applications.outsideApplicationPeriod'));
     }
     const enrollment = await this.enrollmentsService.findOne(user.enrollmentId!);
+    if(enrollment.graduatedAt) {
+      throw new BadRequestException(translate('errors.applications.graduated'));
+    }
     if(enrollment.paper) {
       throw new BadRequestException(translate('errors.applications.thesisAlreadyAssigned'));
     }

@@ -7,8 +7,10 @@ import { User } from "../users/entities/user.entity";
 import { FeedbackService } from "./feedback.service";
 import { HydrateUser } from "../auth/decorators/hydrate-user.decorator";
 import { translate } from '../i18n/translate';
+import { SessionIndependent } from "../sessions/decorators/session-independent.decorator";
 
 @Controller('feedback')
+@SessionIndependent()
 @Public()
 @UseGuards(OptionalJwtAuthGuard)
 export class FeedbackController {

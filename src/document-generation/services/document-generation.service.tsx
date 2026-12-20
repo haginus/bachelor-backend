@@ -479,6 +479,7 @@ export class DocumentGenerationService {
   async _generateCommitteeStudentAssignationXlsx({ committees }: CommitteeStudentAssignationGenerationProps): Promise<Buffer> {
     const workbook = new ExcelJS.Workbook();
     const existingNames: Record<string, number> = {};
+    const sheetNames = new Set<string>();
     committees.forEach(committee => {
       let [number, name] = this._getCommitteeNumberAndName(committee.name);
       name = removeCharacters(name, ['/', '\\', '?', '*', ':', '[', ']']).trim().slice(0, 28);
@@ -489,6 +490,13 @@ export class DocumentGenerationService {
         const count = existingNames[name] || 0;
         name += ` ${String.fromCharCode(64 + count)}`;
       }
+      // Excel does not accept sheets with the same name, regardless of case, or with more than 31 characters
+      const baseName = name;
+      for(let i = 2; sheetNames.has(name.toLowerCase()); i++) {
+        const suffix = ` (${i})`;
+        name = baseName.slice(0, 31 - suffix.length) + suffix;
+      }
+      sheetNames.add(name.toLowerCase());
       const sheet = workbook.addWorksheet(name);
       sortArray(committee.papers, [
         paper => paper.scheduledGrading?.getTime() || 0,

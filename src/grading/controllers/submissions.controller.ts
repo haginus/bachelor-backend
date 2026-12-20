@@ -35,6 +35,12 @@ export class SubmissionsController {
     return this.submissionsService.findOneByEnrollment(user.enrollmentId!);
   }
 
+  @UserTypes(UserType.Student)
+  @Get('me/results')
+  findMyResults(@CurrentUser() user: RequestUser) {
+    return this.submissionsService.findResults(user.enrollmentId!);
+  }
+
   @UserTypes([UserType.Admin, UserType.Secretary])
   @Get(':id')
   @UseInterceptors(WrittenExamGradesSerializer)

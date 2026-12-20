@@ -16,8 +16,10 @@ import { UserTypes } from "./decorators/user-types.decorator";
 import { UserType } from "../lib/enums/user-type.enum";
 import { SignInWithIdentityDto } from "./dto/sign-in-with-identity.dto";
 import { Recaptcha } from '@nestlab/google-recaptcha';
+import { SessionIndependent } from "../sessions/decorators/session-independent.decorator";
 
 @Controller('auth')
+@SessionIndependent()
 @AllowWithoutArea()
 export class AuthController {
 

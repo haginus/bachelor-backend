@@ -89,6 +89,9 @@ export class Enrollment {
   /** The paper from the current session. It is not a column, {@link EnrollmentsService} sets it. */
   paper?: Paper | null;
 
+  /** Whether the student took part in a closed session. Also set by {@link EnrollmentsService}. */
+  hasResults?: boolean;
+
   @VirtualColumn({
     query: (alias) => `
       SELECT COUNT(paper.id)

@@ -93,7 +93,10 @@ export class AuthService {
     await this.refreshTokensService.revoke(user.rti);
   }
 
-  /** Lists the areas a user can act in: one for each staff role and one for each active enrollment. */
+  /**
+   * Lists the areas a user can act in: one for each staff role and one for each enrollment. Graduates
+   * can only see their results, so their enrollments come last.
+   */
   getAreas(user: User): UserArea[] {
     if(user.disabledAt) {
       return [];
@@ -102,8 +105,8 @@ export class AuthService {
       .filter(type => user.roles.includes(type))
       .map(type => ({ type, enrollmentId: null }));
     const studentAreas = user.enrollments
-      .filter(enrollment => !enrollment.graduatedAt)
-      .sort((a, b) => b.promotionYear - a.promotionYear || b.id - a.id)
+      .filter(enrollment => !enrollment.graduatedAt || enrollment.hasResults)
+      .sort((a, b) => Number(!!a.graduatedAt) - Number(!!b.graduatedAt) || b.promotionYear - a.promotionYear || b.id - a.id)
       .map(enrollment => ({ type: UserType.Student, enrollmentId: enrollment.id, enrollment }));
     return [...staffAreas, ...studentAreas];
   }
@@ -114,13 +117,15 @@ export class AuthService {
 
   /**
    * Returns the requested area, if the user has access to it. If none is requested, the user enters
-   * their only area. With several or no areas, the session starts without one.
+   * their only area, regardless of those where they graduated. With several or no areas, the session
+   * starts without one.
    */
   private resolveArea(user: User, requestedArea?: SessionArea): SessionArea {
-    const areas: SessionArea[] = this.getAreas(user);
+    const areas = this.getAreas(user);
     const withoutArea: SessionArea = { type: null, enrollmentId: null };
     if(!requestedArea) {
-      requestedArea = areas.length === 1 ? areas[0] : withoutArea;
+      const currentAreas = areas.filter(({ enrollment }) => !enrollment?.graduatedAt);
+      requestedArea = [currentAreas, areas].find(({ length }) => length === 1)?.[0] ?? withoutArea;
     }
     const { type, enrollmentId } = requestedArea;
     const hasAccess = !user.disabledAt && (

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SessionSettingsService } from '../common/services/session-settings.service';
+import { SubmissionResult } from '../grading/entities/submission-result.entity';
 import { Committee } from '../grading/entities/committee.entity';
 import { Statistic } from '../lib/interfaces/statistic.interface';
 import { Paper } from '../papers/entities/paper.entity';
@@ -18,13 +19,41 @@ export class StatisticsService {
     private readonly sessionSettingsService: SessionSettingsService,
   ) {}
 
-  async find() {
+  async find(): Promise<Statistic[]> {
+    const session = await this.sessionSettingsService.getSettings();
+    return session.closedAt ? this.findForClosedSession(session.id) : this.findForActiveSession(session.id);
+  }
+
+  private async findForClosedSession(sessionId: number): Promise<Statistic[]> {
+    const resultsRepo = this.dataSource.getRepository(SubmissionResult);
+    const [participantCount, promotedCount, paperCount, assignedPaperCount, committeeCount] = await Promise.all([
+      resultsRepo.countBy({ submission: { sessionId } }),
+      resultsRepo.countBy({ submission: { sessionId }, isPromoted: true }),
+      ...this.countPapers(sessionId),
+      this.dataSource.getRepository(Committee).countBy({ sessionId }),
+    ]);
+    return [
+      { title: 'Participanți', content: participantCount, extra: `din care ${promotedCount} promovați` },
+      { title: 'Lucrări', content: paperCount, extra: `din care ${assignedPaperCount} atribuite`, sectionPath: 'papers' },
+      { title: 'Comisii', content: committeeCount, sectionPath: 'committees' },
+    ];
+  }
+
+  /** Counts the papers of the registered students, then those that were assigned to a committee. */
+  private countPapers(sessionId: number) {
+    const papersRepo = this.dataSource.getRepository(Paper);
+    const submission = { sessionId, isSubmitted: true };
+    return [
+      papersRepo.countBy({ submission }),
+      papersRepo.countBy({ submission, committeeId: Not(IsNull()) }),
+    ] as const;
+  }
+
+  private async findForActiveSession(sessionId: number): Promise<Statistic[]> {
     const usersRepo = this.dataSource.getRepository(User);
     const enrollmentsRepo = this.dataSource.getRepository(Enrollment);
     const signUpRequestsRepo = this.dataSource.getRepository(SignUpRequest);
-    const papersRepo = this.dataSource.getRepository(Paper);
     const committeesRepo = this.dataSource.getRepository(Committee);
-    const sessionId = await this.sessionSettingsService.getSessionId();
 
     const [
       studentCount,
@@ -41,8 +70,7 @@ export class StatisticsService {
       usersRepo.countBy({ roles: HasRole(UserType.Teacher), disabledAt: IsNull() }),
       usersRepo.countBy({ roles: HasRole(UserType.Teacher), disabledAt: IsNull(), validated: true }),
       signUpRequestsRepo.count(),
-      papersRepo.countBy({ submission: { sessionId, isSubmitted: true } }),
-      papersRepo.countBy({ submission: { sessionId, isSubmitted: true }, committeeId: Not(IsNull()) }),
+      ...this.countPapers(sessionId),
       committeesRepo.countBy({ sessionId }),
     ]);
     return [
@@ -51,6 +79,6 @@ export class StatisticsService {
       { title: 'Cereri de înregistrare', content: signUpRequestCount, sectionPath: 'sign-up-requests' },
       { title: 'Lucrări', content: paperCount, extra: `din care ${assignedPaperCount} atribuite`, sectionPath: 'papers' },
       { title: 'Comisii', content: committeeCount, sectionPath: 'committees' },
-    ] satisfies Statistic[];
+    ];
   }
 }

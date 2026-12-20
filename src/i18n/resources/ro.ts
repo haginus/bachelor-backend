@@ -32,6 +32,9 @@ export default {
       jobNotFound: 'Importul cu ID-ul {jobId} nu a fost găsit.',
     },
     sessionSettings: {
+      notFound: 'Sesiunea nu a fost găsită.',
+      readOnly:
+        'Sesiunea este închisă, deci datele acesteia nu mai pot fi modificate.',
       alreadyClosed: 'Sesiunea a fost deja închisă.',
       applicationEndBeforeStart:
         'Data încheierii sesiunii de cereri nu poate fi mai devreme de cea a începerii!',
@@ -188,6 +191,7 @@ export default {
         'Nu au fost găsite date de previzualizare pentru șablonul de e-mail {templateName}.',
     },
     applications: {
+      graduated: 'Ați promovat deja examenul de finalizare a studiilor.',
       outsideApplicationPeriod:
         'Nu puteți trimite cereri în afara perioadei de aplicare.',
       thesisAlreadyAssigned:
@@ -209,6 +213,8 @@ export default {
         'Nu se pot crea cereri de reîncărcare pentru o lucrare deja validată.',
     },
     reports: {
+      archiveNotFound:
+        'Raportul acestei sesiuni nu a fost încă salvat. Încercați din nou mai târziu.',
       alreadyGenerating: 'Raportul final este deja în curs de generare.',
       notGenerated: 'Raportul final nu a fost încă generat.',
     },

@@ -3,6 +3,7 @@ import { ReportsService } from './reports.service';
 import { UserTypes } from '../auth/decorators/user-types.decorator';
 import { UserType } from '../lib/enums/user-type.enum';
 import { map, Observable } from 'rxjs';
+import { AllowInClosedSession } from '../sessions/decorators/allow-in-closed-session.decorator';
 
 @Controller('reports')
 @UserTypes([UserType.Admin, UserType.Secretary])
@@ -26,14 +27,20 @@ export class ReportsController {
     );
   }
 
+  @AllowInClosedSession()
   @HttpCode(204)
   @Post('final-report/generate')
-  generateFinalReport() {
-    this.reportsService.generateFinalReport();
+  async generateFinalReport() {
+    await this.reportsService.generateFinalReport();
   }
 
   @Get('final-report/download')
   getFinalReport() {
     return this.reportsService.getFinalReport();
+  }
+
+  @Get('archived-report/download')
+  getArchivedReport() {
+    return this.reportsService.getArchivedReport();
   }
 }

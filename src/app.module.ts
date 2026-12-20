@@ -22,6 +22,8 @@ import { CsvModule } from './csv/csv.module';
 import { StatisticsModule } from './statistics/statistics.module';
 import { GoogleRecaptchaModule, GoogleRecaptchaNetwork } from '@nestlab/google-recaptcha';
 import { ReportsModule } from './reports/reports.module';
+import { SessionSelectionGuard } from './sessions/session-selection.guard';
+import { SessionSelectionInterceptor } from './sessions/session-selection.interceptor';
 import { SessionsModule } from './sessions/sessions.module';
 import { FeedbackModule } from './feedback/feedback.module';
 import { SentryModule } from '@sentry/nestjs/setup';
@@ -82,6 +84,8 @@ import { AppI18nModule } from './i18n/app-i18n.module';
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: UserTypesGuard },
     { provide: APP_GUARD, useClass: SudoGuard },
+    { provide: APP_GUARD, useClass: SessionSelectionGuard },
+    { provide: APP_INTERCEPTOR, useClass: SessionSelectionInterceptor },
     { provide: APP_INTERCEPTOR, useClass: ClassSerializerInterceptor },
     { provide: APP_INTERCEPTOR, useClass: UserHydrationInterceptor },
     { provide: APP_INTERCEPTOR, useClass: SentryUserInterceptor },

@@ -52,7 +52,8 @@ export class SessionClosingService {
       return { closedSession, newSession };
     });
     this.sessionSettingsService.setActiveSession(newSession);
-    this.reportsService.handleSessionClosed(closedSession);
+    // It can take a while, so it continues in the background
+    void this.reportsService.archiveSession(closedSession);
     return newSession;
   }
 

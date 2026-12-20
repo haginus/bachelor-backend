@@ -15,6 +15,7 @@ import { CurrentUser } from "../../auth/decorators/current-user.decorator";
 import { SudoService } from "../../auth/sudo.service";
 import { UserTypes } from "../../auth/decorators/user-types.decorator";
 import { AllowWithoutArea } from "../../auth/decorators/allow-without-area.decorator";
+import { SessionIndependent } from "../../sessions/decorators/session-independent.decorator";
 import { UserType } from "../../lib/enums/user-type.enum";
 import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
 import { translate } from "../../i18n/translate";
@@ -32,6 +33,7 @@ export class UsersController {
   ) {}
 
   @AllowWithoutArea()
+  @SessionIndependent()
   @UseInterceptors(FileInterceptor('picture'))
   @Patch('me/profile')
   async patchProfile(

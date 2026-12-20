@@ -1,7 +1,9 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Submission } from "../entities/submission.entity";
-import { Brackets, DataSource, Repository } from "typeorm";
+import { DataSource, IsNull, Not, Repository } from "typeorm";
+import { plainToInstance } from "class-transformer";
+import { SessionResultDto } from "../dto/session-result.dto";
 import { SubmissionQueryDto } from "../dto/submission-query.dto";
 import { Paginated } from "../../lib/interfaces/paginated.interface";
 import { RequestUser } from "../../lib/interfaces/jwt-payload.interface";
@@ -110,6 +112,22 @@ export class SubmissionsService {
       throw new NotFoundException();
     }
     return submission;
+  }
+
+  /** How a student did in the closed sessions that they took part in, starting with the latest one. */
+  async findResults(enrollmentId: number): Promise<SessionResultDto[]> {
+    const submissions = await this.submissionsRepository.find({
+      where: { enrollmentId, result: { submissionId: Not(IsNull()) } },
+      relations: { session: true, result: true, paper: { teacher: true } },
+      order: { sessionId: 'DESC' },
+    });
+    return submissions.map(({ id, session, result, paper }) => plainToInstance(SessionResultDto, {
+      ...result,
+      submissionId: id,
+      sessionName: session.sessionName,
+      closedAt: session.closedAt,
+      paper: paper && { title: paper.title, type: paper.type, teacherName: paper.teacher?.fullName },
+    }, { excludeExtraneousValues: true }));
   }
 
   async exportCsv(): Promise<Buffer> {

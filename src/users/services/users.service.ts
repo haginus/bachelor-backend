@@ -187,7 +187,7 @@ export class UsersService {
     if(!user) {
       throw new NotFoundException(translate('errors.users.notFound'));
     }
-    await this.enrollmentsService.loadPapers(user.enrollments);
+    await this.enrollmentsService.loadSessionDetails(user.enrollments);
     if(user.roles.includes(UserType.Teacher)) {
       const counters = await this.usersRepository.createQueryBuilder('user')
         .select(['user.id', ...TEACHER_COUNTERS.map(counter => `user.${counter}`)])
@@ -222,7 +222,7 @@ export class UsersService {
     if(!user) {
       throw new NotFoundException();
     }
-    await this.enrollmentsService.loadPapers(user.enrollments);
+    await this.enrollmentsService.loadSessionDetails(user.enrollments);
     return user;
   }
 
@@ -238,7 +238,7 @@ export class UsersService {
       relations: this.defaultRelations,
     });
     if(user) {
-      await this.enrollmentsService.loadPapers(user.enrollments);
+      await this.enrollmentsService.loadSessionDetails(user.enrollments);
     }
     return user;
   }

@@ -29,6 +29,9 @@ export default {
       jobNotFound: 'Import job with ID {jobId} not found.',
     },
     sessionSettings: {
+      notFound: 'The session was not found.',
+      readOnly:
+        'The session is closed, so its data can no longer be changed.',
       alreadyClosed: 'The session has already been closed.',
       applicationEndBeforeStart:
         'The application end date cannot be earlier than the start date.',
@@ -189,6 +192,7 @@ export default {
         'No preview data was found for email template {templateName}.',
     },
     applications: {
+      graduated: 'You have already passed the final examination.',
       outsideApplicationPeriod:
         'Applications cannot be submitted outside the application period.',
       thesisAlreadyAssigned:
@@ -210,6 +214,8 @@ export default {
         'Re-upload requests cannot be created for a thesis that has already been validated.',
     },
     reports: {
+      archiveNotFound:
+        'The report of this session has not been saved yet. Try again later.',
       alreadyGenerating: 'The final report is already being generated.',
       notGenerated: 'The final report has not been generated yet.',
     },
