@@ -228,7 +228,8 @@ works either way.
    `FMI_IDENTITY_AUTHORITY=http://localhost:4201`, and `WEBHOOK_ALLOW_PRIVATE_NETWORK=true` in the
    FMI Identity API.
 3. Run `npm run sync-identity -- --dry-run` to see what would be linked, without saving anything.
-   Rename the domains and study programs that should be linked but are listed as added. A dry run
+   If a domain or study program is listed as added and a similar one as only existing here, rename the one
+   here to match. Otherwise, it would be added as a duplicate. A dry run
    blocks other changes to the same records until it finishes, so run it when the app is not busy.
 4. Run `npm run sync-identity`, then choose the paper type of the new domains in the app.
 

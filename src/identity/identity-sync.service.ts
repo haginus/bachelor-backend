@@ -5,7 +5,7 @@ import { DataSource, EntityManager, IsNull, Not } from "typeorm";
 import type { User as IdentityUser } from "@fmi-identity/sdk/node";
 import { User } from "../users/entities/user.entity";
 import { IdentityClientService } from "./identity-client.service";
-import { IdentityDataService, UserSyncResult } from "./identity-data.service";
+import { createDomainSyncResult, DomainSyncResult, IdentityDataService, UserSyncResult } from "./identity-data.service";
 import { IdentityLockService } from "./identity-lock.service";
 
 const PAGE_SIZE = 100;
@@ -14,8 +14,7 @@ const PAGE_SIZE = 100;
 const MAX_DISABLED_SHARE = 0.2;
 const MIN_DISABLED_LIMIT = 10;
 
-export interface SyncSummary {
-  domains: { created: string[]; linked: string[]; };
+export interface SyncSummary extends DomainSyncResult {
   users: Record<UserSyncResult['action'] | 'disabled', number>;
   errors: { identityId: string; message: string; }[];
 }
@@ -108,12 +107,12 @@ export class IdentitySyncService {
   /** The lock is released between pages, so that webhooks and users signing in do not have to wait. */
   private async runFullSync(manager: EntityManager, withLock: <T>(callback: () => Promise<T>) => Promise<T>): Promise<SyncSummary> {
     const summary: SyncSummary = {
-      domains: { created: [], linked: [] },
+      ...createDomainSyncResult(),
       users: { created: 0, linked: 0, updated: 0, unchanged: 0, disabled: 0 },
       errors: [],
     };
     await withLock(async () => {
-      summary.domains = await manager.transaction(manager => this.syncDomainsWith(manager));
+      Object.assign(summary, await manager.transaction(manager => this.syncDomainsWith(manager)));
     });
     const seenIds = new Set<string>();
     for(let offset = 0, count = Infinity; offset < count; offset += PAGE_SIZE) {

@@ -28,6 +28,19 @@ type IdentityEnrollment = IdentityUser['enrollments'][number];
 /** FMI Identity omits the fields that this application is not allowed to read. */
 export type IdentityUserSnapshot = Pick<IdentityUser, 'id'> & Partial<IdentityUser>;
 
+/** What a synchronization did to the domains or study programs that were not linked before */
+export interface LinkSummary {
+  linked: string[];
+  created: string[];
+  /** Records that only exist here. If one was added too, their names are probably different. */
+  unlinked: string[];
+}
+
+export interface DomainSyncResult {
+  domains: LinkSummary;
+  studyPrograms: LinkSummary;
+}
+
 export type UserSyncResult = { userId: number; action: 'created' | 'linked' | 'updated' | 'unchanged'; };
 
 /**
@@ -47,15 +60,15 @@ export class IdentityDataService {
   // Domains and study programs
 
   /** Nothing is deleted here: what was removed from FMI Identity may still have students or offers. */
-  async syncDomains(identityDomains: IdentityDomain[], manager: EntityManager): Promise<{ created: string[]; linked: string[]; }> {
-    const result = { created: [] as string[], linked: [] as string[] };
+  async syncDomains(identityDomains: IdentityDomain[], manager: EntityManager): Promise<DomainSyncResult> {
+    const result = createDomainSyncResult();
     const domains = await manager.find(Domain);
     const studyPrograms = await manager.find(StudyProgram, { relations: { domain: true } });
     for(const { id: identityId, name, type, studyPrograms: identityPrograms } of identityDomains) {
       let domain = domains.find(domain => domain.identityId === identityId);
       if(!domain) {
         domain = domains.find(domain => !domain.identityId && domain.type === type && isSameName(domain.name, name));
-        result[domain ? 'linked' : 'created'].push(`${name} (${type})`);
+        result.domains[domain ? 'linked' : 'created'].push(describeDomain({ name, type }));
       }
       if(!domain) {
         domain = manager.create(Domain, {
@@ -68,15 +81,20 @@ export class IdentityDataService {
       await manager.save(Object.assign(domain, { identityId, name, type }));
 
       for(const { id: identityId, name, studyForm, studyYears } of identityPrograms) {
-        const studyProgram = studyPrograms.find(studyProgram => studyProgram.identityId === identityId)
-          || studyPrograms.find(studyProgram => (
+        let studyProgram = studyPrograms.find(studyProgram => studyProgram.identityId === identityId);
+        if(!studyProgram) {
+          studyProgram = studyPrograms.find(studyProgram => (
             !studyProgram.identityId && studyProgram.domain?.id === domain.id &&
             studyProgram.studyForm === studyForm && isSameName(studyProgram.name, name)
-          ))
-          || manager.create(StudyProgram, { catalogName: null });
+          ));
+          result.studyPrograms[studyProgram ? 'linked' : 'created'].push(describeStudyProgram({ name, studyForm, domain }));
+        }
+        studyProgram ??= manager.create(StudyProgram, { catalogName: null });
         await manager.save(Object.assign(studyProgram, { identityId, name, studyForm, studyYears, domain }));
       }
     }
+    result.domains.unlinked = domains.filter(({ identityId }) => !identityId).map(describeDomain);
+    result.studyPrograms.unlinked = studyPrograms.filter(({ identityId }) => !identityId).map(describeStudyProgram);
     return result;
   }
 
@@ -270,6 +288,21 @@ export class IdentityDataService {
     return true;
   }
 
+}
+
+export function createDomainSyncResult(): DomainSyncResult {
+  return {
+    domains: { linked: [], created: [], unlinked: [] },
+    studyPrograms: { linked: [], created: [], unlinked: [] },
+  };
+}
+
+function describeDomain({ name, type }: Pick<Domain, 'name' | 'type'>): string {
+  return `${name} (${type})`;
+}
+
+function describeStudyProgram({ name, studyForm, domain }: Pick<StudyProgram, 'name' | 'studyForm' | 'domain'>): string {
+  return `${domain ? `${describeDomain(domain)} / ` : ''}${name} (${studyForm})`;
 }
 
 function isSameName(a: string, b: string): boolean {
